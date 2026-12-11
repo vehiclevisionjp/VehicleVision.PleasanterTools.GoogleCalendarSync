@@ -1,0 +1,47 @@
+VehicleVision.PleasanterTools.Template
+Copyright (C) PMC Co., Ltd. IT Solution Div.
+SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-PMC-Commercial
+
+開発運用と Actions の構成、および指示同期・参照更新スクリプトは次を参考にしています。
+VehicleVision.PleasanterTools.Questionnaire
+VehicleVision.PleasanterTools.McpOAuthWrapper
+VehicleVision.PleasanterTools.IndexCreator
+いずれも vehiclevisionjp のリポジトリ（AGPL-3.0-or-later と商用のデュアルライセンス、または AGPL-3.0-or-later 単独）。
+参照日: 2026-10-12
+
+参照専用サブモジュール:
+Implem.Pleasanter / Implem Inc. / GNU AGPL v3
+https://github.com/Implem/Implem.Pleasanter
+サブモジュール内の LICENSE を参照。成果物には含めない。
+
+ランタイム:
+.NET — MIT
+https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
+Pleasanter Web API クライアント（Core が NuGet で参照し、CLI の配布物にも含まれる）:
+VehicleVision.PleasanterTools.DotNetClient 0.5.0 — LGPL-3.0-or-later OR AGPL-3.0-or-later OR 商用（LicenseRef-PMC-Commercial）の 3 層（自社）
+https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient
+NuGet では PackageLicenseFile で LICENSING.md を表示する（SPDX の式は持たない）。推移的依存は、次の Core.Contracts だけ（packages.lock.json）。
+本リポジトリ（AGPL ＋ 商用のデュアル）の A（AGPL）では DotNetClient も AGPL で、B（商用）では組み込まれた DotNetClient を商用ライセンスに含める。
+VehicleVision.PleasanterTools の各ツールが組み込む場合は、呼び出し元と一体として扱う（LICENSING.md の「例外: 当社の共通部品 DotNetClient」）。
+
+当社の共通部品（DotNetClient の依存。環境変数名の定数だけで、BCL のみに依存）:
+VehicleVision.PleasanterTools.Core.Contracts 0.2.0 — 当社（AGPL-3.0-or-later と商用のデュアル。条件は同リポジトリの LICENSING.md）
+https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+PleasanterTools 内の組み込みは、呼び出し元と一体として扱う（LICENSING.md を参照）。
+
+テスト用の直接依存（配布物には含めない）:
+Microsoft.NET.Test.Sdk — MIT
+https://github.com/microsoft/vstest/blob/main/LICENSE
+xunit — Apache-2.0
+https://github.com/xunit/xunit/blob/main/LICENSE
+xunit.runner.visualstudio — Apache-2.0
+https://github.com/xunit/visualstudio.xunit/blob/main/License.txt
+coverlet.collector — MIT
+https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
+
+推移的依存と実際の版は各プロジェクトの packages.lock.json に記録する。
+
+開発用（実行環境へ配布しない）:
+- markdownlint — MIT: https://github.com/DavidAnson/markdownlint/blob/main/LICENSE
+- KaTeX（markdownlint の推移的依存）— MIT: https://github.com/KaTeX/KaTeX/blob/main/LICENSE

@@ -1,0 +1,149 @@
+{
+  "owner": "vehiclevisionjp",
+  "template": "VehicleVision.PleasanterTools.Template",
+  "excludedRepositories": {
+    "VehicleVision.PleasanterTools.Overview": "営業ツールのため対象外（Internal・社内用。LICENSING.md も要らない）",
+    "VehicleVision.PleasanterTools.Manual": "利用者向けマニュアルのため、アプリの共通設定とは別管理"
+  },
+  "allowedExtraLabels": [
+    ".NET", "dependencies", "github_actions", "javascript", "nuget", "npm",
+    "bug", "documentation", "duplicate", "enhancement", "good first issue",
+    "help wanted", "invalid", "question", "wontfix"
+  ],
+  "commonFiles": [
+    ".github/workflows/pr-issue-link-check.yml",
+    ".github/workflows/pr-title-wip-check.yml",
+    ".github/workflows/dependency-review.yml",
+    ".editorconfig",
+    "Directory.Build.props",
+    "scripts/sync-reference.sh",
+    "_documents/セルフマージ.md"
+  ],
+  "licenseFiles": [
+    "LICENSING.md",
+    "LICENSE-COMMERCIAL.md",
+    "CLA.md",
+    ".github/ISSUE_TEMPLATE/cla.yml",
+    ".github/cla/signed.yml",
+    "CONTRIBUTING.md",
+    "NOTICE",
+    ".github/workflows/cla-check.yml"
+  ],
+  "repositories": [
+    {
+      "name": "VehicleVision.PleasanterTools.AtomFeed",
+      "omitChecks": ["instructions"],
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["frontend", "license-check", "notice-consistency", "integration", "e2e / pleasanter", "e2e / saml"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.CalendarFeed",
+      "omitChecks": ["instructions"],
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["frontend", "license-check", "notice-consistency", "integration", "e2e / pleasanter", "e2e / saml"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.CalendarStyleCreator",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["notice-consistency"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.IdentityProvider",
+      "omitChecks": ["instructions"],
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["frontend", "license-check", "notice-consistency", "integration"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.IndexCreator",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["notice-consistency"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.McpOAuthWrapper",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": [],
+      "allowedExtraLabels": ["3-area:ui"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.Questionnaire",
+      "omitChecks": ["instructions"],
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["frontend", "license-check", "notice-consistency", "integration", "e2e"],
+      "allowedExtraLabels": ["3-area:admin", "3-area:answer", "3-area:db", "7-model:gpt-5.6-luna", "7-model:gpt-5.6-sol", "7-model:gpt-5.6-terra", "8-agent:copilot-cli"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.Core",
+      "omitChecks": ["instructions", "npm-audit"],
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["sdk-consistency", "instructions-sync", "notice-consistency", "integration"],
+      "notApplicableFiles": {
+        "scripts/sync-reference.sh": "Pleasanter 本体の参照ソースを使わず、取得の仕組みを持たない（配布手順の「無いものを新設しない」）"
+      }
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.BinaryMigrator",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": [],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.DatabaseConverter",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["integration"],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.DotNetClient",
+      "licenseTier": "triple",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": [],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.FeedIngest",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": [],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.MailIngest",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": [],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.ExtensionsMigrator",
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": [],
+      "notApplicableFiles": {}
+    },
+    {
+      "name": "VehicleVision.PleasanterTools.Template",
+      "visibility": "internal",
+      "includeCodeQL": false,
+      "extraChecks": [],
+      "notApplicableFiles": {}
+    }
+  ]
+}

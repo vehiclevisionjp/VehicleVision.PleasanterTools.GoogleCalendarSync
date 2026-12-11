@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "VehicleVision.PleasanterTools.Core.Contracts": {
+        "type": "Transitive",
+        "resolved": "0.2.0",
+        "contentHash": "7ovFjBrC3E/6yuo63Vh2S8EkZdq/Pb9u3wow+5KOg7mBYye560MQ/xnkidugl5/0WaLkT+DmbuGr6ubNb+sXwg=="
+      },
+      "VehicleVision.PleasanterTools.DotNetClient": {
+        "type": "Transitive",
+        "resolved": "0.5.0",
+        "contentHash": "w3QbsTR2ECoIXILhoO6vtsJLVyVbAb99Lhl0AcY8VCnHf+PpBEe5Oce2+npNIxPhUIgQULdiNg+yw9hvnjkHhg==",
+        "dependencies": {
+          "VehicleVision.PleasanterTools.Core.Contracts": "0.2.0"
+        }
+      },
+      "vehiclevision.pleasantertools.template.core": {
+        "type": "Project",
+        "dependencies": {
+          "VehicleVision.PleasanterTools.DotNetClient": "[0.5.0, )"
+        }
+      }
+    }
+  }
+}
