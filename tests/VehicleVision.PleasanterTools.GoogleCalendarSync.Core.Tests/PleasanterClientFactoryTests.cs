@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 using VehicleVision.PleasanterTools.DotNetClient;
 using VehicleVision.PleasanterTools.DotNetClient.Models;
 
-namespace VehicleVision.PleasanterTools.Template.Core.Tests;
+namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Core.Tests;
 
 /// <summary>
 /// DotNetClient を、このテンプレートの組み方（<see cref="PleasanterClientFactory"/>）で使ったときの確認。

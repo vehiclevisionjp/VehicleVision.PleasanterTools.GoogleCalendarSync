@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VehicleVision.PleasanterTools.GoogleCalendarSync.Core/VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
+    <Project Path="src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VehicleVision.PleasanterTools.GoogleCalendarSync.Core.Tests/VehicleVision.PleasanterTools.GoogleCalendarSync.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,6 +1,6 @@
 {
   "owner": "vehiclevisionjp",
-  "template": "VehicleVision.PleasanterTools.Template",
+  "template": "VehicleVision.PleasanterTools.GoogleCalendarSync",
   "excludedRepositories": {
     "VehicleVision.PleasanterTools.Overview": "営業ツールのため対象外（Internal・社内用。LICENSING.md も要らない）",
     "VehicleVision.PleasanterTools.Manual": "利用者向けマニュアルのため、アプリの共通設定とは別管理"
@@ -139,7 +139,7 @@
       "notApplicableFiles": {}
     },
     {
-      "name": "VehicleVision.PleasanterTools.Template",
+      "name": "VehicleVision.PleasanterTools.GoogleCalendarSync",
       "visibility": "internal",
       "includeCodeQL": false,
       "extraChecks": [],

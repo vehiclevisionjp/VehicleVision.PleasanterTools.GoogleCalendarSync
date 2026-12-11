@@ -429,8 +429,8 @@ $webService = $webService.Replace($baselines.parts.dual['usage=console'], $web)
 Assert-Audit ((Test-LicenseCase 'LICENSING.md' $webService).status -ne 'different') '〈…〉は手で埋めた本文でも通る'
 $webWrong = $webService.Replace('点に注意してください。', '点に注意。')
 Assert-Audit ((Test-LicenseCase 'LICENSING.md' $webWrong).status -eq 'different') '〈…〉以外の本文の差'
-$replaced = $licensing.Replace('VehicleVision.PleasanterTools.Template', 'VehicleVision.PleasanterTools.App')
-Assert-Audit ((Test-LicenseCase 'LICENSING.md' $replaced 'dual' @{ 'VehicleVision.PleasanterTools.App' = 'VehicleVision.PleasanterTools.Template' }).status -eq 'normalized') '製品名の置換で一致'
+$replaced = $licensing.Replace('VehicleVision.PleasanterTools.GoogleCalendarSync', 'VehicleVision.PleasanterTools.App')
+Assert-Audit ((Test-LicenseCase 'LICENSING.md' $replaced 'dual' @{ 'VehicleVision.PleasanterTools.App' = 'VehicleVision.PleasanterTools.GoogleCalendarSync' }).status -eq 'normalized') '製品名の置換で一致'
 Assert-Audit ((Test-LicenseCase 'LICENSING.md' $licensing.Replace("`n", "`r`n")).status -eq 'exact') 'ライセンス文書の改行コード'
 
 $claCheck = Get-Content -LiteralPath (Join-Path $root '.github/workflows/cla-check.yml') -Raw -Encoding utf8

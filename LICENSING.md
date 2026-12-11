@@ -3,7 +3,7 @@
 <!-- license:begin release=none -->
 <!-- license:end release -->
 
-対象ソフトウェアは **VehicleVision.PleasanterTools.Template**
+対象ソフトウェアは **VehicleVision.PleasanterTools.GoogleCalendarSync**
 
 Copyright (C) PMC Co., Ltd. IT Solution Div.
 

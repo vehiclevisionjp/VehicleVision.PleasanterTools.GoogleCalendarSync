@@ -1,11 +1,11 @@
-# VehicleVision.PleasanterTools.Template
+# VehicleVision.PleasanterTools.GoogleCalendarSync
 
 Pleasanter 向けツールを作るときの、社内用テンプレートリポジトリです。標準 Web API を叩く別アプリとして、C#／.NET 10 で作ります。
 
 ## 含まれるもの
 
-- Pleasanter API クライアントは NuGet の `VehicleVision.PleasanterTools.DotNetClient` を使い、安全な `HttpClient` の組み方（`src/VehicleVision.PleasanterTools.Template.Core`）を示す
-- 接続確認の CLI（`src/VehicleVision.PleasanterTools.Template.Cli`）
+- Pleasanter API クライアントは NuGet の `VehicleVision.PleasanterTools.DotNetClient` を使い、安全な `HttpClient` の組み方（`src/VehicleVision.PleasanterTools.GoogleCalendarSync.Core`）を示す
+- 接続確認の CLI（`src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli`）
 - 単体テスト（`tests/`）
 - AI の事実確認用に Pleasanter 本体ソースを必要時だけ取得する仕組み（本体は Git 管理外）
 - CI、CodeQL、依存の脆弱性検査、リリース（`.github/workflows/`）
@@ -18,7 +18,7 @@ Pleasanter 向けツールを作るときの、社内用テンプレートリポ
 ```bash
 export VVPT_PLEASANTER_BASE_URL=https://pleasanter.example.com
 export VVPT_PLEASANTER_API_KEY=...
-dotnet run --project src/VehicleVision.PleasanterTools.Template.Cli -- check
+dotnet run --project src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli -- check
 ```
 
 新しいツールの作り方は [開発ガイド](_documents/開発ガイド.md) を参照してください。
