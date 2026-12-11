@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>VehicleVision.PleasanterTools.GoogleCalendarSync</AssemblyName>
+    <RootNamespace>VehicleVision.PleasanterTools.GoogleCalendarSync.Cli</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
+  </ItemGroup>
+
+</Project>

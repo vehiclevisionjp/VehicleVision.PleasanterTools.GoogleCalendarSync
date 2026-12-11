@@ -106,7 +106,7 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "vehiclevision.pleasantertools.template.core": {
+      "vehiclevision.pleasantertools.googlecalendarsync.core": {
         "type": "Project",
         "dependencies": {
           "VehicleVision.PleasanterTools.DotNetClient": "[0.5.0, )"

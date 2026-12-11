@@ -1,6 +1,6 @@
 using VehicleVision.PleasanterTools.DotNetClient;
 
-namespace VehicleVision.PleasanterTools.Template.Core;
+namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Core;
 
 /// <summary>
 /// 安全な既定の <see cref="HttpClient"/>（リダイレクトを辿らない）で <see cref="PleasanterApiClient"/> を作る。

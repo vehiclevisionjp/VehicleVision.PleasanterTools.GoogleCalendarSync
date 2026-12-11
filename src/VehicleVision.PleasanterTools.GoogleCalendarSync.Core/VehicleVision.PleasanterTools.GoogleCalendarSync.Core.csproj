@@ -6,7 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="VehicleVision.PleasanterTools.Template.Core.Tests" />
+    <InternalsVisibleTo Include="VehicleVision.PleasanterTools.GoogleCalendarSync.Core.Tests" />
   </ItemGroup>
 
 </Project>

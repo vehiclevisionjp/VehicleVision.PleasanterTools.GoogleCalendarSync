@@ -1,11 +1,11 @@
 using VehicleVision.PleasanterTools.DotNetClient;
-using VehicleVision.PleasanterTools.Template.Core;
+using VehicleVision.PleasanterTools.GoogleCalendarSync.Core;
 
 // 接続確認だけを行う最小の CLI。ツールの実体はここへ足す。
 // 接続先は環境変数 VVPT_PLEASANTER_BASE_URL / VVPT_PLEASANTER_API_KEY で渡す。
 if (args.Length != 1 || args[0] != "check")
 {
-    Console.Error.WriteLine("Usage: VehicleVision.PleasanterTools.Template check");
+    Console.Error.WriteLine("Usage: VehicleVision.PleasanterTools.GoogleCalendarSync check");
     return 2;
 }
 
