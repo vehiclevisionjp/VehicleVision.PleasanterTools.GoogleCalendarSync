@@ -316,4 +316,59 @@ public sealed class DatabaseFixtureTests : IDisposable
         Assert.Equal("new", (await x.Channels.GetAsync("cfg1"))!.ChannelId);
         Assert.True(await x.Channels.DeleteAsync("cfg1"));
     }
+
+    private sealed class MutableTime(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Theory]
+    [EnabledDatabases]
+    public async Task 貸し出しは1つの持ち主だけが取れ_期限で空き_持ち主だけが延ばして返せる(DatabaseProvider provider)
+    {
+        var x = Open(provider);
+        await x.Configs.CreateAsync(Settings());
+        var clock = new MutableTime(new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.Zero));
+        var states = new SyncStateStore(x.Factory, clock);
+        var five = TimeSpan.FromMinutes(5);
+
+        Assert.True(await states.TryAcquireLeaseAsync("cfg1", "A", five));
+        Assert.False(await states.TryAcquireLeaseAsync("cfg1", "B", five));
+        Assert.True(await states.TryAcquireLeaseAsync("cfg1", "A", five));
+
+        // 持ち主でない者は、延ばせも返せもしない
+        Assert.False(await states.RenewLeaseAsync("cfg1", "B", five));
+        Assert.False(await states.ReleaseLeaseAsync("cfg1", "B"));
+        Assert.False(await states.TryAcquireLeaseAsync("cfg1", "B", five));
+
+        // 期限が切れると、他が取れる
+        clock.Now += TimeSpan.FromMinutes(6);
+        Assert.True(await states.TryAcquireLeaseAsync("cfg1", "B", five));
+        Assert.False(await states.RenewLeaseAsync("cfg1", "A", five));
+
+        // 返すと、すぐ他が取れる
+        Assert.True(await states.ReleaseLeaseAsync("cfg1", "B"));
+        Assert.True(await states.TryAcquireLeaseAsync("cfg1", "A", five));
+
+        // 延ばすと、元の期限を過ぎても持ち続けられる
+        clock.Now += TimeSpan.FromMinutes(4);
+        Assert.True(await states.RenewLeaseAsync("cfg1", "A", five));
+        clock.Now += TimeSpan.FromMinutes(4);
+        Assert.False(await states.TryAcquireLeaseAsync("cfg1", "B", five));
+    }
+
+    [Theory]
+    [EnabledDatabases]
+    public async Task 貸し出しの取り合いでは_同時に取れるのは1人だけ(DatabaseProvider provider)
+    {
+        var x = Open(provider);
+        await x.Configs.CreateAsync(Settings());
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+            Task.Run(() => x.States.TryAcquireLeaseAsync("cfg1", $"owner{i}", TimeSpan.FromMinutes(5)))));
+
+        Assert.Equal(1, results.Count(r => r));
+    }
 }

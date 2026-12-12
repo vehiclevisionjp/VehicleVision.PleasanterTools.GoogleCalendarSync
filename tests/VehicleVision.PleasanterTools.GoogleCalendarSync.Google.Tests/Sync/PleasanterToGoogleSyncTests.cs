@@ -34,6 +34,7 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
         private int _nextId = 1;
         public Dictionary<string, (GoogleEvent Event, int Version)> Events { get; } = [];
         public List<string> Calls { get; } = [];
+        public List<string?> ListTokens { get; } = [];
         public Func<string, Exception?>? Fail { get; set; }
         public List<GoogleEventDraft> Drafts { get; } = [];
 
@@ -72,6 +73,7 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
         public Task<EventsPage> ListAsync(EventsListRequest request, CancellationToken cancellationToken = default)
         {
             Calls.Add("list");
+            ListTokens.Add(request.SyncToken);
             var since = request.SyncToken is null ? 0 : int.Parse(request.SyncToken, CultureInfo.InvariantCulture);
             var items = Events.Values
                 .Where(e => e.Version > since && (request.SyncToken is not null || e.Event.Status != "cancelled"))
@@ -233,7 +235,7 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
 
     private sealed record Rig(
         PleasanterToGoogleSync ToGoogle, GoogleToPleasanterSync ToPleasanter, FakeGoogle Google, FakePleasanter Pleasanter,
-        EventLinkStore Links, SyncStateStore States, SyncSettings Settings)
+        EventLinkStore Links, SyncStateStore States, SyncSettings Settings, SyncConfigStore Configs)
     {
         /// <summary>両方向を 1 周する（Google → Pleasanter、次に Pleasanter → Google）。</summary>
         public async Task<(GoogleToPleasanterResult ToPleasanter, PleasanterToGoogleResult ToGoogle)> RoundAsync()
@@ -250,7 +252,8 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
         GoogleCalendarSyncDatabase.Instance.Migrator.MigrateUp(DatabaseProvider.Sqlite, cs);
         var factory = new DbConnectionFactory(DatabaseProvider.Sqlite, cs);
         settings ??= Settings();
-        await new SyncConfigStore(factory, new SecretProtector(SecretProtector.GenerateKey())).CreateAsync(settings);
+        var configs = new SyncConfigStore(factory, new SecretProtector(SecretProtector.GenerateKey()));
+        await configs.CreateAsync(settings);
 
         var google = new FakeGoogle();
         var pleasanter = new FakePleasanter();
@@ -260,7 +263,7 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
         return new Rig(
             new PleasanterToGoogleSync(google, pleasanter, links, states),
             new GoogleToPleasanterSync(reader, pleasanter, links, states, new FixedTime(Now)),
-            google, pleasanter, links, states, settings);
+            google, pleasanter, links, states, settings, configs);
     }
 
     private static SyncSettings Settings(

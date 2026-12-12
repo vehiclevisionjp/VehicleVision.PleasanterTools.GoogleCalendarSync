@@ -46,7 +46,8 @@ public sealed partial class PleasanterToGoogleSyncTests
         GoogleCalendarSyncDatabase.Instance.Migrator.MigrateUp(DatabaseProvider.Sqlite, cs);
         var factory = new DbConnectionFactory(DatabaseProvider.Sqlite, cs);
         var settings = Settings() with { SiteId = siteId, Mapping = new ColumnMapping { Location = null } };
-        await new SyncConfigStore(factory, new SecretProtector(SecretProtector.GenerateKey())).CreateAsync(settings);
+        var configs = new SyncConfigStore(factory, new SecretProtector(SecretProtector.GenerateKey()));
+        await configs.CreateAsync(settings);
 
         var google = new FakeGoogle();
         var links = new EventLinkStore(factory);
@@ -56,7 +57,7 @@ public sealed partial class PleasanterToGoogleSyncTests
         return new Rig(
             new PleasanterToGoogleSync(google, client, links, states),
             new GoogleToPleasanterSync(reader, client, links, states),
-            google, null!, links, states, settings);
+            google, null!, links, states, settings, configs);
     }
 
     private static async Task DeleteAllCreatedAsync(PleasanterRecordClient client, EventLinkStore links)
