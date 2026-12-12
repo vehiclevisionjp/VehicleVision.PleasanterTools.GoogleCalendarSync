@@ -101,6 +101,12 @@ public sealed record ColumnMapping
 
     /// <summary>場所の列。省略すると同期しない。</summary>
     public string? Location { get; init; }
+
+    /// <summary>
+    /// 定期の各回に、親の ID（<c>recurringEventId</c>）を書く列。省略すると書かない。
+    /// 定期由来のレコードを見分けるための印で、単発の予定には書かない（空のまま）。分類項目（<c>ClassA</c> など）を想定する。
+    /// </summary>
+    public string? RecurringEventId { get; init; }
 }
 
 /// <summary>論理削除で変更する列と値。</summary>
