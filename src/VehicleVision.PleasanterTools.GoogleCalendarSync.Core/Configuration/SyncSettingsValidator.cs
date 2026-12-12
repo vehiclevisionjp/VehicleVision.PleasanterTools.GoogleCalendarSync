@@ -12,6 +12,7 @@ public sealed record SettingsError(string Path, string Message);
 /// </summary>
 /// <remarks>
 /// 列が実在するか、日付型か、書式が終日か時間指定かは、起動時に <c>GetSite</c> で確かめる（別の Issue）。
+/// <c>StartTime</c>・<c>CompletionTime</c> は期限付きテーブルだけの列で、記録テーブルにはない。これもそちらで確かめる。
 /// ここでは列名の形だけを見る。
 /// </remarks>
 public static partial class SyncSettingsValidator
@@ -22,13 +23,16 @@ public static partial class SyncSettingsValidator
     /// <summary>定期イベントの展開期間の上限（日）。</summary>
     public const int MaxWindowDays = 3650;
 
-    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z")]
     private static partial Regex IdPattern();
 
-    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9]*$")]
+    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9]*\z")]
     private static partial Regex ColumnNamePattern();
 
-    [GeneratedRegex(@"^Date[A-Z]$")]
+    // 拡張項目の日付列: DateA〜DateZ と Date001〜Date999（Date000 は無い）。
+    // 本体の既定は Date001〜Date100 で、ExtendedColumnDefinitions で増やせる（Pleasanter 1.5.11.0 で確認）。
+    // `$` は末尾の改行を許すので、`\z` で終える。\d は全角数字にも一致するので [0-9] を使う。
+    [GeneratedRegex(@"^Date(?:[A-Z]|00[1-9]|0[1-9][0-9]|[1-9][0-9]{2})\z")]
     private static partial Regex DateColumnPattern();
 
     /// <summary>1 つの設定を検証する。問題が無ければ空。</summary>
@@ -196,7 +200,7 @@ public static partial class SyncSettingsValidator
         var valid = column is "StartTime" or "CompletionTime" || DateColumnPattern().IsMatch(column);
         if (!valid)
         {
-            errors.Add(new(path, $"日付の列は StartTime・CompletionTime・DateA〜DateZ から指定してください（指定: {column}）。"));
+            errors.Add(new(path, $"日付の列は StartTime・CompletionTime・DateA〜DateZ・Date001〜Date999 から指定してください（指定: {column}）。"));
         }
     }
 

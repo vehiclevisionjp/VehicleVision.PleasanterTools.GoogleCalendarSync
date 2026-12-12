@@ -80,10 +80,10 @@ public sealed record RecurrenceSettings
 /// <summary>Pleasanter の列と予定の項目の対応。列名は <c>StartTime</c>・<c>Title</c>・<c>DateA</c>・<c>ClassA</c> など Pleasanter の列名。</summary>
 public sealed record ColumnMapping
 {
-    /// <summary>開始の列。<c>StartTime</c> または <c>DateA</c>〜<c>DateZ</c>。</summary>
+    /// <summary>開始の列。<c>StartTime</c>（期限付きテーブルのみ）、<c>DateA</c>〜<c>DateZ</c>、<c>Date001</c>〜<c>Date999</c>。</summary>
     public string From { get; init; } = "StartTime";
 
-    /// <summary>終了の列。<c>CompletionTime</c> または <c>DateA</c>〜<c>DateZ</c>。</summary>
+    /// <summary>終了の列。<c>CompletionTime</c>（期限付きテーブルのみ）、<c>DateA</c>〜<c>DateZ</c>、<c>Date001</c>〜<c>Date999</c>。</summary>
     public string To { get; init; } = "CompletionTime";
 
     /// <summary>タイトルの列。</summary>
