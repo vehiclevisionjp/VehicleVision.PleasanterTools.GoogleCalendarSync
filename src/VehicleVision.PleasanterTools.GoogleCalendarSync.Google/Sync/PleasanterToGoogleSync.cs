@@ -307,6 +307,14 @@ public sealed class PleasanterToGoogleSync(
 
     private async Task DeleteAsync(Run run, EventLink link, CancellationToken cancellationToken)
     {
+        if (link.RecurringEventId is not null && run.Settings.Recurrence.WriteBack == RecurrenceWriteBack.None)
+        {
+            // 読み取り専用: Google の予定は消さない。対応だけ削除済みにして、以後の Google の変更でレコードを作り直さない
+            await links.MarkDeletedAsync(link.Id, cancellationToken).ConfigureAwait(false);
+            run.Skipped++;
+            return;
+        }
+
         try
         {
             await google.DeleteAsync(run.Settings.GoogleCalendarId, link.GoogleEventId, cancellationToken).ConfigureAwait(false);

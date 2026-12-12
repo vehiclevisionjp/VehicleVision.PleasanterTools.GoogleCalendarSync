@@ -426,6 +426,62 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
     }
 
     [Fact]
+    public async Task 定期の各回を消すと_InstanceOnlyではその回だけをGoogleから消し_Noneでは消さない()
+    {
+        foreach (var (writeBack, expectedDeletes) in new[] { (RecurrenceWriteBack.None, 0), (RecurrenceWriteBack.InstanceOnly, 1) })
+        {
+            var rig = await BuildAsync(Settings(delete: DeleteMode.Logical, writeBack: writeBack));
+            rig.Google.AddInGoogle(Draft("毎週の会議"), id: "series_1", recurringId: "series");
+            rig.Google.AddInGoogle(Draft("毎週の会議"), id: "series_2", recurringId: "series");
+            await rig.ToPleasanter.RunAsync(rig.Settings);
+            var link = await rig.Links.FindByGoogleEventIdAsync("cfg1", "series_1");
+            rig.Google.Calls.Clear();
+
+            rig.Pleasanter.EditByUser(link!.PleasanterReferenceId, "Status", "900");
+            var result = await rig.ToGoogle.RunAsync(rig.Settings);
+
+            Assert.Equal(expectedDeletes, result.Deleted);
+            Assert.Equal(expectedDeletes, rig.Google.Calls.Count(c => c == "delete"));
+            Assert.Equal(EventLinkState.Deleted, (await rig.Links.FindByGoogleEventIdAsync("cfg1", "series_1"))!.State);
+            Assert.Equal(EventLinkState.Active, (await rig.Links.FindByGoogleEventIdAsync("cfg1", "series_2"))!.State);
+            Dispose();
+            File.Delete(_path);
+        }
+    }
+
+    [Fact]
+    public async Task Pleasanterで新規に作ったレコードは_定期ではなく単発の予定としてGoogleへ作る()
+    {
+        var rig = await BuildAsync(Settings(writeBack: RecurrenceWriteBack.None));
+        var id = rig.Pleasanter.AddByUser("単発", "2026/12/14 9:00:00", "2026/12/14 10:00:00");
+
+        var result = await rig.ToGoogle.RunAsync(rig.Settings);
+
+        Assert.Equal(1, result.Created);
+        var link = (await rig.Links.FindByReferenceIdAsync("cfg1", id))!;
+        Assert.Null(link.RecurringEventId);
+        Assert.Null(rig.Google.Events[link.GoogleEventId].Event.RecurringEventId);
+        Assert.False(rig.Google.Events[link.GoogleEventId].Event.HasRecurrence);
+    }
+
+    [Fact]
+    public async Task Googleが定期を変更したとき_書き戻しがNoneならレコードの手元の変更は上書きされる()
+    {
+        var rig = await BuildAsync(Settings(writeBack: RecurrenceWriteBack.None));
+        rig.Google.AddInGoogle(Draft("毎週の会議"), id: "series_1", recurringId: "series");
+        await rig.ToPleasanter.RunAsync(rig.Settings);
+        var link = (await rig.Links.FindByGoogleEventIdAsync("cfg1", "series_1"))!;
+        rig.Pleasanter.EditByUser(link.PleasanterReferenceId, "Title", "手元で変更");
+
+        rig.Google.EditInGoogle("series_1", Draft("Googleで変更"), at: "2099-01-01T00:00:00Z");
+        var result = await rig.ToPleasanter.RunAsync(rig.Settings);
+
+        Assert.Equal(1, result.Updated);
+        Assert.Equal(0, result.Conflicts);
+        Assert.Equal("Googleで変更", rig.Pleasanter.Records[link.PleasanterReferenceId]["Title"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Googleが恒久的に拒んだレコードがあっても他は続け_起点は進めない()
     {
         var rig = await BuildAsync();
