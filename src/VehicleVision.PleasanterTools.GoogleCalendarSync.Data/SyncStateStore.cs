@@ -78,6 +78,38 @@ public sealed class SyncStateStore(IDbConnectionFactory connections, TimeProvide
             + "[ConsecutiveFailures] = [ConsecutiveFailures] + 1 WHERE [ConfigId] = @ConfigId",
             new { ConfigId = configId, Message = Cut(message) }, cancellationToken);
 
+    /// <summary>
+    /// 設定の同期を行う権利を借りる（複数台の二重実行の防止）。<b>1 回の UPDATE で、空いているか、自分のものか、期限切れのときだけ</b>取れる。
+    /// 借りられたら <see langword="true"/>。他が持っていて期限内なら <see langword="false"/>。
+    /// </summary>
+    /// <param name="configId">設定の ID。</param>
+    /// <param name="owner">持ち主（実行しているプロセスごとに一意）。</param>
+    /// <param name="duration">貸し出しの長さ。<b>1 回の実行より長くする</b>（実行中に期限が切れると、他が始められる）。</param>
+    /// <param name="cancellationToken">取り消し。</param>
+    public Task<bool> TryAcquireLeaseAsync(string configId, string owner, TimeSpan duration, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(owner);
+        var now = _time.GetUtcNow().UtcDateTime;
+        return ExecuteAsync(
+            "UPDATE [SyncStates] SET [LeaseOwner] = @Owner, [LeaseExpiresAt] = @Expires WHERE [ConfigId] = @ConfigId "
+            + "AND ([LeaseOwner] IS NULL OR [LeaseOwner] = @Owner OR [LeaseExpiresAt] IS NULL OR [LeaseExpiresAt] < @Now)",
+            new { ConfigId = configId, Owner = owner, Expires = DbTime.ForDb(now + duration), Now = DbTime.ForDb(now) },
+            cancellationToken);
+    }
+
+    /// <summary>貸し出しを延ばす。自分のものでなければ <see langword="false"/>（期限が切れて他が取った）。</summary>
+    public Task<bool> RenewLeaseAsync(string configId, string owner, TimeSpan duration, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            "UPDATE [SyncStates] SET [LeaseExpiresAt] = @Expires WHERE [ConfigId] = @ConfigId AND [LeaseOwner] = @Owner",
+            new { ConfigId = configId, Owner = owner, Expires = DbTime.ForDb(_time.GetUtcNow().UtcDateTime + duration) },
+            cancellationToken);
+
+    /// <summary>貸し出しを返す。自分のものでなければ何もしない。</summary>
+    public Task<bool> ReleaseLeaseAsync(string configId, string owner, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(
+            "UPDATE [SyncStates] SET [LeaseOwner] = NULL, [LeaseExpiresAt] = NULL WHERE [ConfigId] = @ConfigId AND [LeaseOwner] = @Owner",
+            new { ConfigId = configId, Owner = owner }, cancellationToken);
+
     private async Task<bool> ExecuteAsync(string sql, object parameters, CancellationToken cancellationToken)
     {
         await using var connection = connections.Create();
