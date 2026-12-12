@@ -45,6 +45,12 @@ public class SyncSettingsValidatorTests
     }
 
     [Fact]
+    public void IDの末尾の改行はエラー()
+    {
+        Assert.Contains("id", Paths(Valid() with { Id = "sales\n" }));
+    }
+
+    [Fact]
     public void IDが65文字ならエラー()
     {
         Assert.Contains("id", Paths(Valid() with { Id = new string('a', 65) }));
@@ -130,6 +136,17 @@ public class SyncSettingsValidatorTests
     [InlineData("CompletionTime", false)]
     [InlineData("DateA", false)]
     [InlineData("DateZ", false)]
+    [InlineData("Date001", false)]
+    [InlineData("Date010", false)]
+    [InlineData("Date100", false)]
+    [InlineData("Date999", false)]
+    [InlineData("Date000", true)]
+    [InlineData("Date1000", true)]
+    [InlineData("Date01", true)]
+    [InlineData("Date0001", true)]
+    [InlineData("DateA1", true)]
+    [InlineData("Date１２３", true)]
+    [InlineData("DateA\n", true)]
     [InlineData("Date", true)]
     [InlineData("DateAA", true)]
     [InlineData("Datea", true)]
