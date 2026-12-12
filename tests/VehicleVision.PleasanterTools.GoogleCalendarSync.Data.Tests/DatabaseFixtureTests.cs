@@ -41,7 +41,7 @@ public sealed class DatabaseFixtureTests : IDisposable
     }
 
     private static SyncSettings Settings(string id = "cfg1", string calendar = "team@example.com", long site = 100) =>
-        new() { Id = id, SiteId = site, GoogleCalendarId = calendar, Delete = DeleteMode.Physical };
+        new() { Id = id, SiteId = site, GoogleCalendarId = calendar, ApiKeyUserTimeZoneId = "Asia/Tokyo", Delete = DeleteMode.Physical };
 
     [Fact]
     public void CIでは全RDBMSが設定されている()
