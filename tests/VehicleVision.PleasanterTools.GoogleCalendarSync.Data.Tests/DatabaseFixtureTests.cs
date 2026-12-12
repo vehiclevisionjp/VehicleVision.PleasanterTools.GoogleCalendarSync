@@ -99,6 +99,38 @@ public sealed class DatabaseFixtureTests : IDisposable
 
     [Theory]
     [EnabledDatabases]
+    public async Task サービスアカウントの鍵は平文でDBのどの列にも残らない(DatabaseProvider provider)
+    {
+        var x = Open(provider);
+        var pem = System.Security.Cryptography.RSA.Create(2048).ExportPkcs8PrivateKeyPem();
+        var body = pem.Split('\n')[1];
+        var json = System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["type"] = "service_account",
+            ["private_key"] = pem,
+            ["client_email"] = "sync-bot@example-project.iam.gserviceaccount.com",
+            ["private_key_id"] = "0123456789abcdef-secret-id",
+        });
+
+        await x.Configs.CreateAsync(Settings(), json, "api-key-aaaaaaaaaaaa");
+
+        using var c = x.Factory.Create();
+        var dump = string.Join(
+            "|",
+            c.Query<(string, string, string?, string?, string?)>(SqlDialect.Format(
+                provider,
+                "SELECT [Id], [SettingsJson], [GoogleCredentialCipher], [PleasanterApiKeyCipher], [PleasanterApiKeyHint] FROM [SyncConfigs]"))
+                .Select(r => string.Join("|", r.Item1, r.Item2, r.Item3, r.Item4, r.Item5)));
+        Assert.DoesNotContain(body, dump, StringComparison.Ordinal);
+        Assert.DoesNotContain("PRIVATE KEY", dump, StringComparison.Ordinal);
+        Assert.DoesNotContain("sync-bot@", dump, StringComparison.Ordinal);
+        Assert.DoesNotContain("0123456789abcdef-secret-id", dump, StringComparison.Ordinal);
+        Assert.DoesNotContain("api-key-aaaaaaaaaaaa", dump, StringComparison.Ordinal);
+        Assert.Equal(json, await x.Configs.GetGoogleCredentialAsync("cfg1"));
+    }
+
+    [Theory]
+    [EnabledDatabases]
     public async Task 同じGoogleカレンダーは大文字小文字を区別せず二重に登録できない(DatabaseProvider provider)
     {
         var x = Open(provider);

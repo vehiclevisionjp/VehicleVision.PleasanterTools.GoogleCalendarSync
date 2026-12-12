@@ -30,6 +30,14 @@ VehicleVision.PleasanterTools.Core.Contracts 0.2.0 — 当社（AGPL-3.0-or-late
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 PleasanterTools 内の組み込みは、呼び出し元と一体として扱う（LICENSING.md を参照）。
 
+Google Calendar API と認証（Google プロジェクトが参照し、配布物に含まれる。参照日: 2026-12-12。ライセンスは NuGet の nuspec の license 式で確認）:
+Google.Apis.Calendar.v3 1.78.0.4320 — Apache-2.0
+https://github.com/google/google-api-dotnet-client
+Google.Apis.Auth 1.79.0 — Apache-2.0
+https://github.com/googleapis/google-api-dotnet-client
+推移的依存: Google.Apis 1.79.0・Google.Apis.Core 1.79.0（いずれも Apache-2.0）、Newtonsoft.Json 13.0.4（MIT）、
+System.Management 7.0.2・System.CodeDom 7.0.0（いずれも MIT。dotnet/runtime）
+
 テスト用の直接依存（配布物には含めない）:
 Microsoft.NET.Test.Sdk — MIT
 https://github.com/microsoft/vstest/blob/main/LICENSE

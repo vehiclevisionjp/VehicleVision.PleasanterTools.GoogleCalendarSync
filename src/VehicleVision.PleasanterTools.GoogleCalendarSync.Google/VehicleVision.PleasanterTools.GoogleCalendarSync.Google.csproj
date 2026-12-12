@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Data\VehicleVision.PleasanterTools.GoogleCalendarSync.Data.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Google Calendar API v3 と認証（いずれも Apache-2.0。NOTICE に記載）。Google への依存はこのプロジェクトに閉じ込め、Core へ持ち込まない -->
+    <PackageReference Include="Google.Apis.Calendar.v3" Version="1.78.0.4320" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.79.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VehicleVision.PleasanterTools.GoogleCalendarSync.Google.Tests" />
+  </ItemGroup>
+
+</Project>
