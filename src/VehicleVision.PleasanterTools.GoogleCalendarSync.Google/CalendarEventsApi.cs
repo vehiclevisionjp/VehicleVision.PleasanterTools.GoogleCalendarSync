@@ -1,6 +1,8 @@
 using System.Net.Http;
 using Google;
 using Google.Apis.Calendar.v3;
+using Google.Apis.Calendar.v3.Data;
+using VehicleVision.PleasanterTools.GoogleCalendarSync.Core.Pleasanter;
 
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Google;
 
@@ -25,8 +27,35 @@ public interface ICalendarEventsApi
     Task<EventsPage> ListAsync(EventsListRequest request, CancellationToken cancellationToken = default);
 }
 
-/// <summary><see cref="CalendarService"/> による <see cref="ICalendarEventsApi"/>。</summary>
-public sealed class CalendarEventsApi(CalendarService service) : ICalendarEventsApi
+/// <summary>Google へ書く予定の内容。<b>参加者は持たない</b>（サービスアカウントは招待を送れない）。</summary>
+/// <param name="Summary">タイトル。</param>
+/// <param name="Description">説明。<see langword="null"/> なら触らない（空にするときは空の文字列）。</param>
+/// <param name="Location">場所。<see langword="null"/> なら触らない。</param>
+/// <param name="Timing">時間（終日か時間指定）。</param>
+/// <param name="PrivateProperties">非公開の拡張プロパティ（本アプリの印）。<see langword="null"/> なら触らない。</param>
+public sealed record GoogleEventDraft(
+    string Summary, string? Description, string? Location, EventTiming Timing,
+    IReadOnlyDictionary<string, string>? PrivateProperties = null);
+
+/// <summary>Google Calendar API の <c>events.insert</c> / <c>patch</c> / <c>delete</c>。<b>失敗は <see cref="GoogleCallException"/></b>。</summary>
+/// <remarks>通知（<c>sendUpdates</c>）は常に送らない。</remarks>
+public interface ICalendarEventsWriter
+{
+    /// <summary>予定を作る。Google が付けた ID と更新時刻を含む予定を返す。</summary>
+    Task<GoogleEvent> InsertAsync(string calendarId, GoogleEventDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 予定の指定の項目だけを変える（定期の各回の ID を指せば、その回だけの変更になる）。
+    /// <b>参加者・リマインダーなど、本アプリが持たない項目は変えない。</b>
+    /// </summary>
+    Task<GoogleEvent> PatchAsync(string calendarId, string eventId, GoogleEventDraft draft, CancellationToken cancellationToken = default);
+
+    /// <summary>予定を削除する。既に無ければ <see cref="GoogleErrorKind.NotFound"/> か <see cref="GoogleErrorKind.Gone"/>。</summary>
+    Task DeleteAsync(string calendarId, string eventId, CancellationToken cancellationToken = default);
+}
+
+/// <summary><see cref="CalendarService"/> による <see cref="ICalendarEventsApi"/> と <see cref="ICalendarEventsWriter"/>。</summary>
+public sealed class CalendarEventsApi(CalendarService service) : ICalendarEventsApi, ICalendarEventsWriter
 {
     /// <inheritdoc />
     public async Task<EventsPage> ListAsync(EventsListRequest request, CancellationToken cancellationToken = default)
@@ -40,19 +69,124 @@ public sealed class CalendarEventsApi(CalendarService service) : ICalendarEvents
         list.SyncToken = request.SyncToken;
         // 差分取得では、削除（status: cancelled）は常に届く。全件の取得でも削除を含めない（取り込む対象は今ある予定）
 
+        var result = await CallAsync(() => list.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        var events = new List<GoogleEvent>();
+        foreach (var item in result.Items ?? [])
+        {
+            if (GoogleEvent.From(item) is { } mapped)
+            {
+                events.Add(mapped);
+            }
+        }
+
+        return new EventsPage(events, Empty(result.NextPageToken), Empty(result.NextSyncToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<GoogleEvent> InsertAsync(string calendarId, GoogleEventDraft draft, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(calendarId);
+        ArgumentNullException.ThrowIfNull(draft);
+
+        var insert = service.Events.Insert(ToBody(draft), calendarId);
+        insert.SendUpdates = EventsResource.InsertRequest.SendUpdatesEnum.None;
+        var created = await CallAsync(() => insert.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        return Mapped(created);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// 終日 ⇄ 時間指定が変わるときは、<c>patch</c> では片方の項目（<c>date</c> / <c>dateTime</c>）を消せないため、
+    /// 現在の予定を取ってから、その予定の全体を書き換える（<c>update</c>）。取った予定をそのまま使うので、参加者などは残る。
+    /// 変わらないときは <c>patch</c> で指定の項目だけを送る。<b>実際の Google では未確認</b>（Issue #21）。
+    /// </remarks>
+    public async Task<GoogleEvent> PatchAsync(
+        string calendarId, string eventId, GoogleEventDraft draft, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(calendarId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventId);
+        ArgumentNullException.ThrowIfNull(draft);
+
+        var get = service.Events.Get(calendarId, eventId);
+        var existing = await CallAsync(() => get.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        var body = ToBody(draft);
+
+        if (IsAllDay(existing) == (draft.Timing is AllDayTiming))
+        {
+            var patch = service.Events.Patch(body, calendarId, eventId);
+            patch.SendUpdates = EventsResource.PatchRequest.SendUpdatesEnum.None;
+            return Mapped(await CallAsync(() => patch.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false));
+        }
+
+        existing.Summary = body.Summary;
+        existing.Start = body.Start;
+        existing.End = body.End;
+        if (body.Description is not null)
+        {
+            existing.Description = body.Description;
+        }
+
+        if (body.Location is not null)
+        {
+            existing.Location = body.Location;
+        }
+
+        var update = service.Events.Update(existing, calendarId, eventId);
+        update.SendUpdates = EventsResource.UpdateRequest.SendUpdatesEnum.None;
+        return Mapped(await CallAsync(() => update.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteAsync(string calendarId, string eventId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(calendarId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventId);
+
+        var delete = service.Events.Delete(calendarId, eventId);
+        delete.SendUpdates = EventsResource.DeleteRequest.SendUpdatesEnum.None;
+        await CallAsync(() => delete.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsAllDay(Event source) => !string.IsNullOrEmpty(source.Start?.Date);
+
+    private static GoogleEvent Mapped(Event source) =>
+        GoogleEvent.From(source)
+        ?? throw new GoogleCallException(GoogleErrorKind.Permanent, null, null, "Google の応答に予定の ID がありません。");
+
+    private static Event ToBody(GoogleEventDraft draft)
+    {
+        var body = new Event { Summary = draft.Summary, Description = draft.Description, Location = draft.Location };
+        switch (draft.Timing)
+        {
+            case AllDayTiming allDay:
+                body.Start = new EventDateTime { Date = allDay.Start.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
+                body.End = new EventDateTime { Date = allDay.EndExclusive.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
+                break;
+            case TimedTiming timed:
+                body.Start = new EventDateTime { DateTimeDateTimeOffset = timed.Start };
+                body.End = new EventDateTime { DateTimeDateTimeOffset = timed.End };
+                break;
+            default:
+                throw new ArgumentException("未知の予定の時間です。", nameof(draft));
+        }
+
+        if (draft.PrivateProperties is { Count: > 0 } properties)
+        {
+            body.ExtendedProperties = new Event.ExtendedPropertiesData
+            {
+                Private__ = new Dictionary<string, string>(properties, StringComparer.Ordinal),
+            };
+        }
+
+        return body;
+    }
+
+    /// <summary>Google.Apis の呼び出しを、失敗の分類（<see cref="GoogleCallException"/>）へそろえる。</summary>
+    private static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
+    {
         try
         {
-            var result = await list.ExecuteAsync(cancellationToken).ConfigureAwait(false);
-            var events = new List<GoogleEvent>();
-            foreach (var item in result.Items ?? [])
-            {
-                if (GoogleEvent.From(item) is { } mapped)
-                {
-                    events.Add(mapped);
-                }
-            }
-
-            return new EventsPage(events, Empty(result.NextPageToken), Empty(result.NextSyncToken));
+            return await call().ConfigureAwait(false);
         }
         catch (GoogleApiException ex)
         {
