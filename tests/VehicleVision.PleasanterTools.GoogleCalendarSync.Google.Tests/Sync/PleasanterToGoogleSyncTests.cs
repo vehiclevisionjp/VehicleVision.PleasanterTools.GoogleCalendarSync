@@ -14,7 +14,7 @@ namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Google.Tests.Sync;
 /// Pleasanter → Google の送り出し（Issue #11）と、両方向をつないだときにループしないこと。
 /// DB は SQLite の実物、Google と Pleasanter は<b>状態を持つ差し替え</b>（書いた内容を覚え、更新時刻を進める）。
 /// </summary>
-public sealed class PleasanterToGoogleSyncTests : IDisposable
+public sealed partial class PleasanterToGoogleSyncTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 12, 0, 0, 0, TimeSpan.Zero);
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"gcsync-p2g-{Guid.NewGuid():N}.db");
@@ -37,7 +37,8 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
         public Func<string, Exception?>? Fail { get; set; }
         public List<GoogleEventDraft> Drafts { get; } = [];
 
-        private GoogleEvent Store(string id, GoogleEventDraft draft, string status = "confirmed", string? recurringId = null)
+        private GoogleEvent Store(
+            string id, GoogleEventDraft draft, string status = "confirmed", string? recurringId = null, DateTimeOffset? at = null)
         {
             _version++;
             var (start, end) = draft.Timing switch
@@ -47,7 +48,7 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
                 _ => throw new InvalidOperationException(),
             };
             var ev = new GoogleEvent(
-                id, status, draft.Summary, draft.Description, draft.Location, start, end, Now.AddSeconds(_version), recurringId, null, null, null,
+                id, status, draft.Summary, draft.Description, draft.Location, start, end, at ?? Now.AddSeconds(_version), recurringId, null, null, null,
                 draft.PrivateProperties?.ToDictionary(p => p.Key, p => p.Value) ?? [])
             {
             };
@@ -56,7 +57,8 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
         }
 
         /// <summary>利用者が Google 側で予定を変える（本ツールの書き込みではない）。</summary>
-        public GoogleEvent EditInGoogle(string id, GoogleEventDraft draft) => Store(id, draft, recurringId: Events[id].Event.RecurringEventId);
+        public GoogleEvent EditInGoogle(string id, GoogleEventDraft draft, string? at = null) =>
+            Store(id, draft, recurringId: Events[id].Event.RecurringEventId, at: at is null ? null : DateTimeOffset.Parse(at));
 
         public GoogleEvent AddInGoogle(GoogleEventDraft draft, string? id = null, string? recurringId = null) =>
             Store(id ?? $"g{_nextId++}", draft, recurringId: recurringId);
@@ -75,6 +77,12 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
                 .Where(e => e.Version > since && (request.SyncToken is not null || e.Event.Status != "cancelled"))
                 .OrderBy(e => e.Version).Select(e => e.Event).ToList();
             return Task.FromResult(new EventsPage(items, null, _version.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        public Task<GoogleEvent?> GetAsync(string calendarId, string eventId, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("get");
+            return Task.FromResult(Events.TryGetValue(eventId, out var existing) ? existing.Event : null);
         }
 
         public Task<GoogleEvent> InsertAsync(string calendarId, GoogleEventDraft draft, CancellationToken cancellationToken = default)
@@ -148,10 +156,10 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
             return id;
         }
 
-        public void EditByUser(long id, string column, string value)
+        public void EditByUser(long id, string column, string value, string? at = null)
         {
             Records[id][column] = value;
-            Records[id]["UpdatedTime"] = Tick();
+            Records[id]["UpdatedTime"] = at ?? Tick();
         }
 
         public void RemoveByUser(long id) => Records.Remove(id);
@@ -169,6 +177,13 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
                 .ThenBy(r => r.Key).ToList();
             var page = all.Skip(offset).Take(pageSize).Select(r => new PleasanterRecord(r.Key, (JsonObject)r.Value.DeepClone())).ToList();
             return Task.FromResult(new PleasanterRecordPage(page, offset, pageSize, all.Count));
+        }
+
+        public Task<PleasanterRecord?> GetAsync(long recordId, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("get");
+            return Task.FromResult(
+                Records.TryGetValue(recordId, out var record) ? new PleasanterRecord(recordId, (JsonObject)record.DeepClone()) : null);
         }
 
         public Task<long> CreateAsync(long siteId, IReadOnlyDictionary<string, JsonNode?> columns, CancellationToken cancellationToken = default)
@@ -200,7 +215,11 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
         public Task DeleteAsync(long recordId, CancellationToken cancellationToken = default)
         {
             Calls.Add("delete");
-            Records.Remove(recordId);
+            if (!Records.Remove(recordId))
+            {
+                throw new PleasanterCallException(PleasanterErrorKind.Permanent, 404, "not found");
+            }
+
             return Task.CompletedTask;
         }
 
@@ -217,10 +236,11 @@ public sealed class PleasanterToGoogleSyncTests : IDisposable
         EventLinkStore Links, SyncStateStore States, SyncSettings Settings)
     {
         /// <summary>両方向を 1 周する（Google → Pleasanter、次に Pleasanter → Google）。</summary>
-        public async Task RoundAsync()
+        public async Task<(GoogleToPleasanterResult ToPleasanter, PleasanterToGoogleResult ToGoogle)> RoundAsync()
         {
-            await ToPleasanter.RunAsync(Settings);
-            await ToGoogle.RunAsync(Settings);
+            var toPleasanter = await ToPleasanter.RunAsync(Settings);
+            var toGoogle = await ToGoogle.RunAsync(Settings);
+            return (toPleasanter, toGoogle);
         }
     }
 

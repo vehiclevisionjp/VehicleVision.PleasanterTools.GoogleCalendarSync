@@ -66,6 +66,46 @@ public sealed class PleasanterRecordClientTests
     }
 
     [Fact]
+    public async Task レコードを1件取る_IDを指して_一覧と同じ形の応答を読む()
+    {
+        var (client, handler) = Create((_, _) => Json("""
+            {"StatusCode":200,"Response":{"Offset":0,"PageSize":200,"TotalCount":1,"Data":[
+              {"IssueId":42,"UpdatedTime":"2026/12/12 10:00:20","Title":"会議","ClassHash":{"ClassA":"会議室"}}]}}
+            """));
+
+        var record = await client.GetAsync(42);
+
+        var (path, body) = Assert.Single(handler.Requests);
+        Assert.Equal("/api/items/42/get", path);
+        Assert.Equal(ApiKey, body["ApiKey"]!.GetValue<string>());
+        Assert.NotNull(record);
+        Assert.Equal(42, record!.Id);
+        Assert.Equal("会議室", record.Get("ClassA"));
+        Assert.Equal("2026/12/12 10:00:20", record.UpdatedTime);
+    }
+
+    [Fact]
+    public async Task レコードが無ければnull_404でも空の応答でも()
+    {
+        var (notFound, _) = Create((_, _) => Json("""{"StatusCode":404,"Message":"Not Found"}""", HttpStatusCode.NotFound));
+        Assert.Null(await notFound.GetAsync(42));
+
+        var (empty, _) = Create((_, _) => Json("""{"StatusCode":200,"Response":{"Offset":0,"PageSize":200,"TotalCount":0,"Data":[]}}"""));
+        Assert.Null(await empty.GetAsync(42));
+    }
+
+    [Fact]
+    public async Task レコードの取得の失敗は404以外ならPleasanterCallException_APIキーは載らない()
+    {
+        var (client, _) = Create((_, _) => Json("""{"StatusCode":503,"Message":"busy"}""", HttpStatusCode.ServiceUnavailable));
+
+        var ex = await Assert.ThrowsAsync<PleasanterCallException>(() => client.GetAsync(42));
+
+        Assert.True(ex.IsTransient);
+        Assert.DoesNotContain(ApiKey, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task 期限付きテーブルのResultIdも読める_全件のときは条件を送らない()
     {
         var (client, handler) = Create((_, _) => Json("""{"StatusCode":200,"Response":{"Offset":0,"PageSize":200,"TotalCount":1,"Data":[{"ResultId":7,"Title":"r"}]}}"""));

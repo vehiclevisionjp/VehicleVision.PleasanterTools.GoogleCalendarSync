@@ -23,6 +23,9 @@ public interface IPleasanterRecordClient
     Task<PleasanterRecordPage> ListUpdatedAsync(
         long siteId, DateTime? updatedSince, int offset, int pageSize, CancellationToken cancellationToken = default);
 
+    /// <summary>レコードを 1 件取る。<b>無ければ <see langword="null"/></b>（物理削除された場合など）。</summary>
+    Task<PleasanterRecord?> GetAsync(long recordId, CancellationToken cancellationToken = default);
+
     /// <summary>レコードを作る。<paramref name="columns"/> は列名 → 値（<see langword="null"/> は空に設定）。作ったレコードの ID を返す。</summary>
     Task<long> CreateAsync(long siteId, IReadOnlyDictionary<string, JsonNode?> columns, CancellationToken cancellationToken = default);
 

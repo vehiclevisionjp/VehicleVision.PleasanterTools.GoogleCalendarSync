@@ -53,6 +53,23 @@ public sealed class GoogleToPleasanterSyncTests : IDisposable
             long siteId, DateTime? updatedSince, int offset, int pageSize, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public Task<PleasanterRecord?> GetAsync(long recordId, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("get");
+            if (!Records.TryGetValue(recordId, out var columns))
+            {
+                return Task.FromResult<PleasanterRecord?>(null);
+            }
+
+            var data = new JsonObject { ["UpdatedTime"] = "2026/12/12 9:00:00" };
+            foreach (var (k, v) in columns)
+            {
+                data[k] = v?.DeepClone();
+            }
+
+            return Task.FromResult<PleasanterRecord?>(new PleasanterRecord(recordId, data));
+        }
+
         public Task<long> CreateAsync(long siteId, IReadOnlyDictionary<string, JsonNode?> columns, CancellationToken cancellationToken = default)
         {
             Calls.Add("create");
@@ -222,7 +239,7 @@ public sealed class GoogleToPleasanterSyncTests : IDisposable
         var result = await rig.Sync.RunAsync(rig.Settings);
 
         Assert.Equal(1, result.Updated);
-        Assert.Equal(["update"], rig.Pleasanter.Calls);
+        Assert.Equal(["get", "update"], rig.Pleasanter.Calls);
         var id = Assert.Single(rig.Pleasanter.Records).Key;
         Assert.Equal("会議（変更）", Col(rig.Pleasanter, id, "Title"));
         Assert.Equal("2026/12/14 11:00:00", Col(rig.Pleasanter, id, "CompletionTime"));

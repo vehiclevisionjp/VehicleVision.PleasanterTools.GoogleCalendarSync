@@ -293,4 +293,25 @@ public sealed class CalendarEventsApiTests
         var (busy, _) = Create(_ => Json(Error(503, "backendError"), HttpStatusCode.ServiceUnavailable));
         Assert.Equal(GoogleErrorKind.Transient, (await Assert.ThrowsAsync<GoogleCallException>(() => busy.InsertAsync("c", TimedDraft()))).Kind);
     }
+
+    [Fact]
+    public async Task getは予定を返し_無いか削除済みで取れなければnull_cancelledで返ればそのまま返す()
+    {
+        var (api, handler) = Create(_ => Json(Created));
+        var found = await api.GetAsync("c", "new1");
+        Assert.Equal("GET", Assert.Single(handler.Requests).Method);
+        Assert.Equal("new1", found!.Id);
+
+        var (notFound, _) = Create(_ => Json(Error(404, "notFound"), HttpStatusCode.NotFound));
+        Assert.Null(await notFound.GetAsync("c", "x"));
+
+        var (gone, _) = Create(_ => Json(Error(410, "deleted"), HttpStatusCode.Gone));
+        Assert.Null(await gone.GetAsync("c", "x"));
+
+        var (cancelled, _) = Create(_ => Json("""{"id":"x","status":"cancelled"}"""));
+        Assert.True((await cancelled.GetAsync("c", "x"))!.IsCancelled);
+
+        var (forbidden, _) = Create(_ => Json(Error(403, "forbidden"), HttpStatusCode.Forbidden));
+        Assert.Equal(GoogleErrorKind.Forbidden, (await Assert.ThrowsAsync<GoogleCallException>(() => forbidden.GetAsync("c", "x"))).Kind);
+    }
 }

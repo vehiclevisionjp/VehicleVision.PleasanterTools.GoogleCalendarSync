@@ -37,10 +37,16 @@ public sealed record GoogleEventDraft(
     string Summary, string? Description, string? Location, EventTiming Timing,
     IReadOnlyDictionary<string, string>? PrivateProperties = null);
 
-/// <summary>Google Calendar API の <c>events.insert</c> / <c>patch</c> / <c>delete</c>。<b>失敗は <see cref="GoogleCallException"/></b>。</summary>
+/// <summary>Google Calendar API の <c>events.get</c> / <c>insert</c> / <c>patch</c> / <c>delete</c>。<b>失敗は <see cref="GoogleCallException"/></b>。</summary>
 /// <remarks>通知（<c>sendUpdates</c>）は常に送らない。</remarks>
 public interface ICalendarEventsWriter
 {
+    /// <summary>
+    /// 予定を 1 件取る（競合の判定で、今の内容を見るため）。<b>無い・削除済みで取れなければ <see langword="null"/></b>。
+    /// 削除済みの予定が <c>status: cancelled</c> で返ったときは、そのまま返す（<see cref="GoogleEvent.IsCancelled"/>）。
+    /// </summary>
+    Task<GoogleEvent?> GetAsync(string calendarId, string eventId, CancellationToken cancellationToken = default);
+
     /// <summary>予定を作る。Google が付けた ID と更新時刻を含む予定を返す。</summary>
     Task<GoogleEvent> InsertAsync(string calendarId, GoogleEventDraft draft, CancellationToken cancellationToken = default);
 
@@ -80,6 +86,23 @@ public sealed class CalendarEventsApi(CalendarService service) : ICalendarEvents
         }
 
         return new EventsPage(events, Empty(result.NextPageToken), Empty(result.NextSyncToken));
+    }
+
+    /// <inheritdoc />
+    public async Task<GoogleEvent?> GetAsync(string calendarId, string eventId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(calendarId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(eventId);
+
+        var get = service.Events.Get(calendarId, eventId);
+        try
+        {
+            return GoogleEvent.From(await CallAsync(() => get.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false));
+        }
+        catch (GoogleCallException ex) when (ex.Kind is GoogleErrorKind.NotFound or GoogleErrorKind.Gone)
+        {
+            return null;
+        }
     }
 
     /// <inheritdoc />
