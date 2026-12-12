@@ -16,16 +16,17 @@ namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Google.Sync;
 /// <param name="Failures">Pleasanter が恒久的に拒んだ予定（再試行しても同じ）。空でなければ <c>syncToken</c> を進めていない。</param>
 /// <param name="IsFullSync">全件の取得だったか。</param>
 /// <param name="TokenExpired"><c>syncToken</c> が失効して取り直したか。</param>
+/// <param name="Conflicts">両方で変更されていた予定の数（採用した側は <see cref="ConflictResolver"/>。Pleasanter を採用した分は書き込まない）。</param>
 public sealed record GoogleToPleasanterResult(
     int Created, int Updated, int Deleted, int Unchanged, int Skipped,
-    IReadOnlyList<SyncFailure> Failures, bool IsFullSync, bool TokenExpired)
+    IReadOnlyList<SyncFailure> Failures, bool IsFullSync, bool TokenExpired, int Conflicts = 0)
 {
     /// <summary>何も取らなかった結果（向きが Google → Pleasanter でないとき）。</summary>
     public static GoogleToPleasanterResult Empty { get; } = new(0, 0, 0, 0, 0, [], false, false);
 
     /// <summary>1 行の説明（状態へ残す）。</summary>
     public string Summary =>
-        $"作成 {Created}・更新 {Updated}・削除 {Deleted}・変更なし {Unchanged}・対象外 {Skipped}・失敗 {Failures.Count}"
+        $"作成 {Created}・更新 {Updated}・削除 {Deleted}・変更なし {Unchanged}・対象外 {Skipped}・競合 {Conflicts}・失敗 {Failures.Count}"
         + (IsFullSync ? "（全件取得）" : "");
 }
 
@@ -56,8 +57,15 @@ public sealed record SyncFailure(string GoogleEventId, string Message);
 /// どちらも状態（<c>SyncStates</c>）へ失敗として記録する。
 /// </para>
 /// <para>
-/// <b>未対応・既知の限界</b>: 競合（Pleasanter 側も変えていた場合）は Issue #12 で扱う。ここでは Google の内容で上書きする。
-/// <c>PleasanterUpdated</c> は、作成・更新の応答に更新時刻が無いため保存しない（Issue #11 で、次に読んだ値で埋める）。
+/// <b>競合（Issue #12）</b>: 向きが双方向のとき、Google の変更を書く前にレコードを読み、
+/// <b>レコードも最後の同期から変わっていれば</b>（内容のハッシュが対応表と違えば）競合として、
+/// <see cref="ConflictResolver"/> で採用する側を決める（最終更新が新しい方、同時刻は Google）。
+/// Pleasanter を採用したときは何も書かず、対応表も変えない（<see cref="PleasanterToGoogleSync"/> が同じ判定で Google へ送る）。
+/// <b>削除は編集と競合しても削除を採用する</b>（<c>cancelled</c> の予定は更新時刻を持たないことがあり、物理削除は時刻が残らないため）。
+/// レコードが既に無ければ（物理削除）更新せず対象外にする。片方向の設定では、読まずに常に上書きする。
+/// </para>
+/// <para>
+/// <b>未対応・既知の限界</b>: <c>PleasanterUpdated</c> は、作成・更新の応答に更新時刻が無いため保存しない（Issue #11 で、次に読んだ値で埋める）。
 /// レコードを作ってから対応表へ書くまでの間にプロセスが落ちると、次回に重複して作る（レコードに Google の ID を持つ列が無いため）。
 /// </para>
 /// </remarks>
@@ -201,6 +209,37 @@ public sealed class GoogleToPleasanterSync(
             }
             else
             {
+                if (run.Settings.Direction == SyncDirection.Both)
+                {
+                    // 競合の判定: レコードも最後の同期から変わっているか
+                    var record = await pleasanter.GetAsync(link.PleasanterReferenceId, cancellationToken).ConfigureAwait(false);
+                    if (record is null)
+                    {
+                        // 物理削除されている。削除を採用する（Google の予定は、全件の読み取りで削除される）
+                        run.Skipped++;
+                        return;
+                    }
+
+                    var current = SyncValues.FromRecord(record, run.Settings.Mapping).ComputeHash();
+                    if (string.Equals(current, hash, StringComparison.Ordinal))
+                    {
+                        // 利用者が同じ内容にしていた。書くものは無い
+                        await links.RecordSyncAsync(link.Id, ev.Updated, link.PleasanterUpdated, hash, cancellationToken).ConfigureAwait(false);
+                        run.Unchanged++;
+                        return;
+                    }
+
+                    if (!string.Equals(current, link.ContentHash, StringComparison.Ordinal))
+                    {
+                        run.Conflicts++;
+                        var winner = ConflictResolver.Resolve(ev.Updated, PleasanterDateTime.Parse(record.UpdatedTime, run.TimeZone));
+                        if (winner == ConflictWinner.Pleasanter)
+                        {
+                            return;
+                        }
+                    }
+                }
+
                 await pleasanter.UpdateAsync(link.PleasanterReferenceId, Columns(run, values), cancellationToken).ConfigureAwait(false);
                 await links.RecordSyncAsync(link.Id, ev.Updated, link.PleasanterUpdated, hash, cancellationToken).ConfigureAwait(false);
                 run.Updated++;
@@ -300,17 +339,8 @@ public sealed class GoogleToPleasanterSync(
         return end < run.Now.AddDays(-recurrence.WindowPastDays) || start > run.Now.AddDays(recurrence.WindowFutureDays);
     }
 
-    private static PleasanterEventValues ToValues(Run run, EventTiming timing, GoogleEvent ev)
-    {
-        var period = EventTimingConverter.ToPleasanter(timing, run.Timing.StartFormat, run.Timing.EndFormat, run.TimeZone);
-        var mapping = run.Settings.Mapping;
-        return new PleasanterEventValues(
-            ev.Summary ?? "",
-            mapping.Description is null ? null : ev.Description ?? "",
-            mapping.Location is null ? null : ev.Location ?? "",
-            period.Start,
-            period.End);
-    }
+    private static PleasanterEventValues ToValues(Run run, EventTiming timing, GoogleEvent ev) =>
+        SyncValues.FromEvent(ev, timing, run.Settings.Mapping, run.Timing, run.TimeZone);
 
     private static Dictionary<string, JsonNode?> Columns(Run run, PleasanterEventValues values)
     {
@@ -346,9 +376,10 @@ public sealed class GoogleToPleasanterSync(
         public int Deleted { get; set; }
         public int Unchanged { get; set; }
         public int Skipped { get; set; }
+        public int Conflicts { get; set; }
         public List<SyncFailure> Failures { get; } = [];
 
         public GoogleToPleasanterResult ToResult(ChangeSet changes) =>
-            new(Created, Updated, Deleted, Unchanged, Skipped, Failures, changes.IsFullSync, changes.TokenExpired);
+            new(Created, Updated, Deleted, Unchanged, Skipped, Failures, changes.IsFullSync, changes.TokenExpired, Conflicts);
     }
 }

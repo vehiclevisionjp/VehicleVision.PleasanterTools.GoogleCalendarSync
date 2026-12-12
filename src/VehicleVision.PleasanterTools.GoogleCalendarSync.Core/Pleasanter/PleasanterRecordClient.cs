@@ -53,6 +53,33 @@ public sealed class PleasanterRecordClient(PleasanterApiClient client) : IPleasa
 
         var request = new JsonObject { ["View"] = view, ["Offset"] = offset, ["PageSize"] = pageSize };
         var body = await SendAsync(Path(siteId, "get"), request, cancellationToken).ConfigureAwait(false);
+        return ParsePage(body, offset, pageSize);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// レコードの ID を指した <c>get</c> は、一覧と同じ形の応答（<c>Response.Data[]</c>）で 1 件を返す
+    /// （Pleasanter 1.5.11.0 の <c>IssueUtilities.GetByApi</c> が ID を絞り込みへ足す。実機は未確認）。
+    /// 404 や、<c>Data</c> が空のときは <see langword="null"/>。
+    /// </remarks>
+    public async Task<PleasanterRecord?> GetAsync(long recordId, CancellationToken cancellationToken = default)
+    {
+        JsonNode body;
+        try
+        {
+            body = await SendAsync(Path(recordId, "get"), [], cancellationToken).ConfigureAwait(false);
+        }
+        catch (PleasanterCallException ex) when (ex.StatusCode == 404)
+        {
+            return null;
+        }
+
+        var page = ParsePage(body, 0, 1);
+        return page.Records.FirstOrDefault(r => r.Id == recordId);
+    }
+
+    private static PleasanterRecordPage ParsePage(JsonNode body, int offset, int pageSize)
+    {
         var response = body["Response"] as JsonObject
             ?? throw new PleasanterCallException(PleasanterErrorKind.Permanent, null, "一覧の応答に Response がありません。");
 
