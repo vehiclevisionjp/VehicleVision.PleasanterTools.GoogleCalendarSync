@@ -105,6 +105,38 @@ public sealed class PleasanterRecordClientTests
         Assert.DoesNotContain(ApiKey, ex.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("update")]
+    [InlineData("delete")]
+    public async Task 存在しないレコードの更新と削除は_403で返るが_取得して無ければ404のPermanentにそろえる(string action)
+    {
+        // 実機（Pleasanter 1.5.11.0）: 存在しない ID の更新・削除は 403（権限がありません）、取得は 404
+        var (client, handler) = Create((request, _) => request.RequestUri!.AbsolutePath.EndsWith("/get", StringComparison.Ordinal)
+            ? Json("""{"Id":7,"StatusCode":404,"Message":"not found"}""", HttpStatusCode.NotFound)
+            : Json("""{"Id":7,"StatusCode":403,"Message":"no permission"}""", HttpStatusCode.Forbidden));
+
+        var call = action == "update"
+            ? client.UpdateAsync(7, new Dictionary<string, JsonNode?> { ["Title"] = "x" })
+            : client.DeleteAsync(7);
+        var ex = await Assert.ThrowsAsync<PleasanterCallException>(() => call);
+
+        Assert.Equal(404, ex.StatusCode);
+        Assert.Equal(PleasanterErrorKind.Permanent, ex.Kind);
+        Assert.Equal([$"/api/items/7/{action}", "/api/items/7/get"], handler.Requests.Select(r => r.Path));
+    }
+
+    [Fact]
+    public async Task 本当に権限が無いときの403は_そのまま返す()
+    {
+        var (client, _) = Create((request, _) => request.RequestUri!.AbsolutePath.EndsWith("/get", StringComparison.Ordinal)
+            ? Json("""{"Response":{"Offset":0,"PageSize":200,"TotalCount":1,"Data":[{"IssueId":7,"Title":"a"}]}}""")
+            : Json("""{"Id":7,"StatusCode":403,"Message":"no permission"}""", HttpStatusCode.Forbidden));
+
+        var ex = await Assert.ThrowsAsync<PleasanterCallException>(() => client.DeleteAsync(7));
+
+        Assert.Equal(403, ex.StatusCode);
+    }
+
     [Fact]
     public async Task 期限付きテーブルのResultIdも読める_全件のときは条件を送らない()
     {

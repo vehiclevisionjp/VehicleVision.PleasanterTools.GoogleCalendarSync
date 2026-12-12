@@ -240,7 +240,17 @@ public sealed class GoogleToPleasanterSync(
                     }
                 }
 
-                await pleasanter.UpdateAsync(link.PleasanterReferenceId, Columns(run, values), cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    await pleasanter.UpdateAsync(link.PleasanterReferenceId, Columns(run, values), cancellationToken).ConfigureAwait(false);
+                }
+                catch (PleasanterCallException ex) when (ex.StatusCode == 404)
+                {
+                    // レコードが既に無い（物理削除）。削除を採用する（Google の予定は、全件の読み取りで削除される）
+                    run.Skipped++;
+                    return;
+                }
+
                 await links.RecordSyncAsync(link.Id, ev.Updated, link.PleasanterUpdated, hash, cancellationToken).ConfigureAwait(false);
                 run.Updated++;
             }
@@ -288,10 +298,17 @@ public sealed class GoogleToPleasanterSync(
         {
             var logical = run.Settings.LogicalDelete
                 ?? throw new InvalidOperationException("論理削除の列と値（logicalDelete）が設定にありません。");
-            await pleasanter.UpdateAsync(
-                link.PleasanterReferenceId,
-                new Dictionary<string, JsonNode?> { [logical.Column] = JsonValue.Create(logical.Value) },
-                cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await pleasanter.UpdateAsync(
+                    link.PleasanterReferenceId,
+                    new Dictionary<string, JsonNode?> { [logical.Column] = JsonValue.Create(logical.Value) },
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (PleasanterCallException ex) when (ex.StatusCode == 404)
+            {
+                // 既に無い。対応表だけ削除済みにする
+            }
         }
 
         await links.MarkDeletedAsync(link.Id, cancellationToken).ConfigureAwait(false);
