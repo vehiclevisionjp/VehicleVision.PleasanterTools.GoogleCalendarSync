@@ -495,4 +495,42 @@ public sealed class GoogleToPleasanterSyncTests : IDisposable
         Assert.Equal(GoogleToPleasanterResult.Empty, result);
         Assert.Empty(rig.Calendar.Requests);
     }
+
+    [Fact]
+    public async Task 更新しようとしたレコードが既に無ければ_失敗にせず対象外にして_syncTokenを進める()
+    {
+        // 片方向（Google → Pleasanter）では、更新の前にレコードを読まない。実機は存在しないレコードの更新を 404（クライアントでそろえる）で返す
+        var rig = await BuildAsync(settings: Settings(direction: SyncDirection.GoogleToPleasanter));
+        rig.Calendar.Events.Add(Timed("e1"));
+        await rig.Sync.RunAsync(rig.Settings);
+        rig.Pleasanter.Records.Clear();
+        rig.Pleasanter.Fail = _ => new PleasanterCallException(PleasanterErrorKind.Permanent, 404, "見つからない");
+        rig.Calendar.Events.Clear();
+        rig.Calendar.Events.Add(Timed("e1", title: "変更", updated: "2026-12-12T02:00:00Z"));
+        rig.Calendar.NextToken = "T2";
+
+        var result = await rig.Sync.RunAsync(rig.Settings);
+
+        Assert.Equal(1, result.Skipped);
+        Assert.Empty(result.Failures);
+        Assert.Equal("T2", (await rig.States.GetAsync("cfg1"))!.GoogleSyncToken);
+    }
+
+    [Fact]
+    public async Task 論理削除しようとしたレコードが既に無ければ_対応表だけ削除済みにする()
+    {
+        var rig = await BuildAsync(settings: Settings(DeleteMode.Logical));
+        rig.Calendar.Events.Add(Timed("e1"));
+        await rig.Sync.RunAsync(rig.Settings);
+        rig.Pleasanter.Records.Clear();
+        rig.Pleasanter.Fail = _ => new PleasanterCallException(PleasanterErrorKind.Permanent, 404, "見つからない");
+        rig.Calendar.Events.Clear();
+        rig.Calendar.Events.Add(Cancelled("e1"));
+
+        var result = await rig.Sync.RunAsync(rig.Settings);
+
+        Assert.Equal(1, result.Deleted);
+        Assert.Empty(result.Failures);
+        Assert.Equal(EventLinkState.Deleted, (await rig.Links.FindByGoogleEventIdAsync("cfg1", "e1"))!.State);
+    }
 }

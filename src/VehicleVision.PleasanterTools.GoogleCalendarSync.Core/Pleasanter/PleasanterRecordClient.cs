@@ -109,12 +109,48 @@ public sealed class PleasanterRecordClient(PleasanterApiClient client) : IPleasa
     }
 
     /// <inheritdoc />
-    public Task UpdateAsync(long recordId, IReadOnlyDictionary<string, JsonNode?> columns, CancellationToken cancellationToken = default) =>
-        SendAsync(Path(recordId, "update"), BuildBody(columns), cancellationToken);
+    /// <remarks><b>存在しないレコードは、<see cref="PleasanterErrorKind.Permanent"/>・ステータス 404 の例外にそろえる</b>（<see cref="MissingAsRecordNotFoundAsync"/>）。</remarks>
+    public async Task UpdateAsync(long recordId, IReadOnlyDictionary<string, JsonNode?> columns, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await SendAsync(Path(recordId, "update"), BuildBody(columns), cancellationToken).ConfigureAwait(false);
+        }
+        catch (PleasanterCallException ex) when (ex.StatusCode is 403 or 404)
+        {
+            throw await MissingAsRecordNotFoundAsync(recordId, ex, cancellationToken).ConfigureAwait(false);
+        }
+    }
 
     /// <inheritdoc />
-    public Task DeleteAsync(long recordId, CancellationToken cancellationToken = default) =>
-        SendAsync(Path(recordId, "delete"), [], cancellationToken);
+    /// <remarks><b>存在しないレコードは、<see cref="PleasanterErrorKind.Permanent"/>・ステータス 404 の例外にそろえる</b>（<see cref="MissingAsRecordNotFoundAsync"/>）。</remarks>
+    public async Task DeleteAsync(long recordId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await SendAsync(Path(recordId, "delete"), [], cancellationToken).ConfigureAwait(false);
+        }
+        catch (PleasanterCallException ex) when (ex.StatusCode is 403 or 404)
+        {
+            throw await MissingAsRecordNotFoundAsync(recordId, ex, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// <b>Pleasanter は、存在しない ID の更新・削除を <c>403</c>（権限がありません）で返す</b>
+    /// （1.5.11.0 を実機で確認。取得は <c>404</c>）。権限が無いのか、既に無いのかを見分けるため、取得して確かめる。
+    /// 無ければ <c>404</c> の例外、あれば元の例外（本当に権限が無い）を返す。
+    /// </summary>
+    private async Task<PleasanterCallException> MissingAsRecordNotFoundAsync(
+        long recordId, PleasanterCallException original, CancellationToken cancellationToken)
+    {
+        if (original.StatusCode == 404 || await GetAsync(recordId, cancellationToken).ConfigureAwait(false) is null)
+        {
+            return new PleasanterCallException(PleasanterErrorKind.Permanent, 404, "指定されたレコードは見つかりませんでした。");
+        }
+
+        return original;
+    }
 
     /// <summary>列名 → 値を、API の本文（標準の列は直下、拡張列は <c>ClassHash</c> などの辞書）へ並べる。</summary>
     internal static JsonObject BuildBody(IReadOnlyDictionary<string, JsonNode?> columns)
