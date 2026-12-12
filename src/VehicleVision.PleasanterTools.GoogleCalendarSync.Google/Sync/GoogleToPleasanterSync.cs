@@ -220,7 +220,9 @@ public sealed class GoogleToPleasanterSync(
             }
             else
             {
-                if (run.Settings.Direction == SyncDirection.Both)
+                // 書き戻しが none の定期の回は読み取り専用で、Google を正とする（競合の判定をせず上書きする）
+                var readOnly = link.RecurringEventId is not null && run.Settings.Recurrence.WriteBack == RecurrenceWriteBack.None;
+                if (run.Settings.Direction == SyncDirection.Both && !readOnly)
                 {
                     // 競合の判定: レコードも最後の同期から変わっているか
                     var record = await pleasanter.GetAsync(link.PleasanterReferenceId, cancellationToken).ConfigureAwait(false);
