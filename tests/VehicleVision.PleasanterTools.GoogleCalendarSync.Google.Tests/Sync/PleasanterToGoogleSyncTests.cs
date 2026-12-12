@@ -35,6 +35,7 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
         public Dictionary<string, (GoogleEvent Event, int Version)> Events { get; } = [];
         public List<string> Calls { get; } = [];
         public List<string?> ListTokens { get; } = [];
+        public Action? OnList { get; set; }
         public Func<string, Exception?>? Fail { get; set; }
         public List<GoogleEventDraft> Drafts { get; } = [];
 
@@ -74,6 +75,7 @@ public sealed partial class PleasanterToGoogleSyncTests : IDisposable
         {
             Calls.Add("list");
             ListTokens.Add(request.SyncToken);
+            OnList?.Invoke();
             var since = request.SyncToken is null ? 0 : int.Parse(request.SyncToken, CultureInfo.InvariantCulture);
             var items = Events.Values
                 .Where(e => e.Version > since && (request.SyncToken is not null || e.Event.Status != "cancelled"))

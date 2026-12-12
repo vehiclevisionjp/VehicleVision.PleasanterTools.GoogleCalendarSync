@@ -181,4 +181,46 @@ public sealed partial class PleasanterToGoogleSyncTests
         // Google の読み取りの syncToken: 最初と 24 時間後は null（全件）、その間は差分
         Assert.Equal([false, true, false], rig.Google.ListTokens.Select(t => t is not null).ToArray());
     }
+
+    [Fact]
+    public async Task 通知の合図で次の実行を早める_失敗の待ちの最中は早めない()
+    {
+        var rig = await BuildAsync(WithInterval(Settings(), 600));
+        var clock = new MutableTime(PollStart);
+        var scheduler = Scheduler(rig, clock);
+
+        // まだ知らない設定は、合図を受けない（最初の実行は元から即時）
+        Assert.False(scheduler.Trigger("cfg1"));
+        await scheduler.RunDueAsync([rig.Settings]);
+
+        clock.Now = PollStart.AddSeconds(10);
+        Assert.Empty(await scheduler.RunDueAsync([rig.Settings]));
+        Assert.True(scheduler.Trigger("cfg1"));
+        Assert.Single(await scheduler.RunDueAsync([rig.Settings]));
+
+        // 失敗が続いている間は、合図があっても待ちを守る
+        var broken = rig.Settings with { ApiKeyUserTimeZoneId = "No/Such_Zone" };
+        clock.Now = PollStart.AddHours(1);
+        Assert.Single(await scheduler.RunDueAsync([broken]));
+        Assert.False(scheduler.Trigger("cfg1"));
+        Assert.Empty(await scheduler.RunDueAsync([broken]));
+    }
+
+    [Fact]
+    public async Task 実行の最中に届いた合図は_終わったあとの次の実行へ持ち越す()
+    {
+        var rig = await BuildAsync(WithInterval(Settings(), 600));
+        var clock = new MutableTime(PollStart);
+        var scheduler = Scheduler(rig, clock);
+        await scheduler.RunDueAsync([rig.Settings]);
+
+        // 実行の最中（Google を読んでいる間）に合図が届く
+        rig.Google.OnList = () => scheduler.Trigger("cfg1");
+        clock.Now = PollStart.AddSeconds(601);
+        await scheduler.RunDueAsync([rig.Settings]);
+        rig.Google.OnList = null;
+
+        // 間隔（600 秒）を待たずに、すぐ次が実行される
+        Assert.Single(await scheduler.RunDueAsync([rig.Settings]));
+    }
 }
