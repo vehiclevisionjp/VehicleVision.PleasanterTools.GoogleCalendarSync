@@ -52,6 +52,7 @@ public static partial class SyncSettingsValidator
         }
 
         ValidateCalendarId(settings.GoogleCalendarId, errors);
+        ValidateTimeZone(settings.ApiKeyUserTimeZoneId, errors);
 
         if (!Enum.IsDefined(settings.Direction))
         {
@@ -69,6 +70,20 @@ public static partial class SyncSettingsValidator
         ValidateMapping(settings.Mapping, errors);
         ValidateDelete(settings, errors);
         return errors;
+    }
+
+    private static void ValidateTimeZone(string? id, List<SettingsError> errors)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            errors.Add(new("apiKeyUserTimeZoneId", "API キー利用者のタイムゾーンを指定してください（例: Asia/Tokyo）。Pleasanter の日時はこの壁時計で返るため、一致させる必要があります。"));
+            return;
+        }
+
+        if (!Pleasanter.PleasanterDateTime.TryFindTimeZone(id, out _))
+        {
+            errors.Add(new("apiKeyUserTimeZoneId", $"未知のタイムゾーンです: {id}"));
+        }
     }
 
     /// <summary>

@@ -17,6 +17,13 @@ public sealed record SyncSettings
     /// <summary>結ぶ Google カレンダーの ID。同じカレンダーを複数の設定に入れない。</summary>
     public string GoogleCalendarId { get; init; } = "";
 
+    /// <summary>
+    /// Pleasanter の API キー利用者の <c>TimeZone</c>（IANA 名または Windows 名。例: <c>Asia/Tokyo</c>）。
+    /// Pleasanter は日時を<b>この利用者のタイムゾーンの壁時計</b>で返し、受け取る（<c>Z</c> などの表記は飾り）。
+    /// <b>API キー利用者の <c>TimeZone</c> と一致させ、運用開始後に変えない。</b>
+    /// </summary>
+    public string ApiKeyUserTimeZoneId { get; init; } = "";
+
     /// <summary>同期の向き。</summary>
     public SyncDirection Direction { get; init; } = SyncDirection.Both;
 

@@ -10,6 +10,7 @@ public class SyncSettingsJsonTests
           "id": "sales",
           "siteId": 12345,
           "googleCalendarId": "team@group.calendar.google.com",
+          "apiKeyUserTimeZoneId": "Asia/Tokyo",
           "direction": "googleToPleasanter",
           "detection": { "mode": "webhook", "intervalSeconds": 900 },
           "recurrence": { "mode": "expand", "windowPastDays": 7, "windowFutureDays": 90, "writeBack": "none" },

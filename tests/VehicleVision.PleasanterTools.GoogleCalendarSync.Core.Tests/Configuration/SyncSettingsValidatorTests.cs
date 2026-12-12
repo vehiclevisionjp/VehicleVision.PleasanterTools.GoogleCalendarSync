@@ -9,11 +9,25 @@ public class SyncSettingsValidatorTests
         Id = "sales",
         SiteId = 12345,
         GoogleCalendarId = "team@group.calendar.google.com",
+        ApiKeyUserTimeZoneId = "Asia/Tokyo",
         LogicalDelete = new() { Column = "Status", Value = "900" },
     };
 
     private static string[] Paths(SyncSettings settings) =>
         SyncSettingsValidator.Validate(settings).Select(e => e.Path).ToArray();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("Not/AZone")]
+    public void APIキー利用者のタイムゾーンは必須で_実在するものだけ(string id) =>
+        Assert.Contains("apiKeyUserTimeZoneId", Paths(Valid() with { ApiKeyUserTimeZoneId = id }));
+
+    [Theory]
+    [InlineData("Asia/Tokyo")]
+    [InlineData("UTC")]
+    public void 実在するタイムゾーンは通る(string id) =>
+        Assert.DoesNotContain("apiKeyUserTimeZoneId", Paths(Valid() with { ApiKeyUserTimeZoneId = id }));
 
     [Fact]
     public void 既定値の設定は有効()
