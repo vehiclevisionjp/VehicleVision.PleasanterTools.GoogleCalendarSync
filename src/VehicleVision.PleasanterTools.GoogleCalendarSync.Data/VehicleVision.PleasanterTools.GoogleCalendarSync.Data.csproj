@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DB の基盤（接続・暗号化の設定・DbTime・マイグレーションと排他・SqlDialect）。Core のパッケージ。
+         Core が持つ依存（Dapper・FluentMigrator・DB ドライバなど）は、ここで宣言し直さない（版のずれの原因になる） -->
+    <PackageReference Include="VehicleVision.PleasanterTools.Core.Data" Version="0.6.0" />
+    <!-- 認証情報の暗号化（AES-256-GCM。文脈に束縛する） -->
+    <PackageReference Include="VehicleVision.PleasanterTools.Core.Security" Version="0.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 推移依存が揃うまで、既知の脆弱性の修正版を指定する（NuGetAudit NU1903） -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="VehicleVision.PleasanterTools.GoogleCalendarSync.Data.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="VehicleVision.PleasanterTools.Core.Data" />
+  </ItemGroup>
+
+</Project>
