@@ -58,6 +58,12 @@ public sealed record GoogleEvent(
     string? ETag,
     IReadOnlyDictionary<string, string> PrivateProperties)
 {
+    /// <summary>
+    /// 定期の親（繰り返しの規則を持つ予定）か。<c>singleEvents=false</c> のときだけ届く。
+    /// 各回（<see cref="RecurringEventId"/> を持つ）はこれが <see langword="false"/>。
+    /// </summary>
+    public bool HasRecurrence { get; init; }
+
     /// <summary>削除された予定か。</summary>
     public bool IsCancelled => string.Equals(Status, "cancelled", StringComparison.Ordinal);
 
@@ -109,6 +115,9 @@ public sealed record GoogleEvent(
             source.ETag,
             source.ExtendedProperties?.Private__ is { } privateProperties
                 ? new Dictionary<string, string>(privateProperties, StringComparer.Ordinal)
-                : new Dictionary<string, string>(StringComparer.Ordinal));
+                : new Dictionary<string, string>(StringComparer.Ordinal))
+        {
+            HasRecurrence = source.Recurrence is { Count: > 0 },
+        };
     }
 }
