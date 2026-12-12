@@ -15,11 +15,30 @@ public sealed class CalendarEventsApiTests
     {
         public List<Uri> Uris { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        /// <summary>送った要求（メソッド・URL・本文）。</summary>
+        public List<(string Method, Uri Uri, string Body)> Requests { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Uris.Add(request.RequestUri!);
-            return Task.FromResult(respond(request));
+            var body = request.Content is null ? "" : await ReadBodyAsync(request.Content, cancellationToken);
+            Requests.Add((request.Method.Method, request.RequestUri!, body));
+            return respond(request);
         }
+    }
+
+    /// <summary>Google.Apis は要求の本文を gzip で送るので、展開して読む。</summary>
+    private static async Task<string> ReadBodyAsync(HttpContent content, CancellationToken cancellationToken)
+    {
+        var bytes = await content.ReadAsByteArrayAsync(cancellationToken);
+        if (bytes.Length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)
+        {
+            await using var gzip = new System.IO.Compression.GZipStream(new MemoryStream(bytes), System.IO.Compression.CompressionMode.Decompress);
+            using var reader = new StreamReader(gzip, Encoding.UTF8);
+            return await reader.ReadToEndAsync(cancellationToken);
+        }
+
+        return Encoding.UTF8.GetString(bytes);
     }
 
     private sealed class FakeFactory(HttpMessageHandler handler) : HttpClientFactory
@@ -179,5 +198,99 @@ public sealed class CalendarEventsApiTests
 
         Assert.Equal("OK", result.NextSyncToken);
         Assert.Equal(3, calls);
+    }
+
+    // ---- 書き込み（Issue #11） ----
+
+    private const string Created = """{"id":"new1","status":"confirmed","summary":"会議","updated":"2026-12-12T01:00:00.000Z","start":{"dateTime":"2026-12-14T09:00:00+09:00"},"end":{"dateTime":"2026-12-14T10:00:00+09:00"}}""";
+
+    private static GoogleEventDraft TimedDraft() => new(
+        "会議", "議題", null,
+        new TimedTiming(DateTimeOffset.Parse("2026-12-14T09:00:00+09:00"), DateTimeOffset.Parse("2026-12-14T10:00:00+09:00")),
+        new Dictionary<string, string> { ["gcsPleasanterRecordId"] = "42" });
+
+    [Fact]
+    public async Task insertは通知を送らず_参加者を含めず_印を付け_Googleが付けたIDと更新時刻を返す()
+    {
+        var (api, handler) = Create(_ => Json(Created));
+
+        var created = await api.InsertAsync("team@example.com", TimedDraft());
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("POST", request.Method);
+        Assert.Contains("/calendars/team@example.com/events", Uri.UnescapeDataString(request.Uri.AbsolutePath), StringComparison.Ordinal);
+        Assert.Contains("sendUpdates=none", request.Uri.Query, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"summary\":\"会議\"", request.Body, StringComparison.Ordinal);
+        Assert.Contains("\"description\":\"議題\"", request.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("location", request.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("attendees", request.Body, StringComparison.Ordinal);
+        Assert.Contains("\"gcsPleasanterRecordId\":\"42\"", request.Body, StringComparison.Ordinal);
+        Assert.Equal("new1", created.Id);
+        Assert.Equal(DateTimeOffset.Parse("2026-12-12T01:00:00Z"), created.Updated);
+    }
+
+    [Fact]
+    public async Task 終日はdateで送り_終了は翌日の排他的な日付()
+    {
+        var (api, handler) = Create(_ => Json(Created));
+
+        await api.InsertAsync("c", new GoogleEventDraft("出張", null, null, new AllDayTiming(new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 15))));
+
+        var body = Assert.Single(handler.Requests).Body;
+        Assert.Contains("\"start\":{\"date\":\"2026-12-14\"}", body, StringComparison.Ordinal);
+        Assert.Contains("\"end\":{\"date\":\"2026-12-16\"}", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 種類が変わらない更新は_現在の予定を取ってからpatchで指定の項目だけ送る()
+    {
+        var (api, handler) = Create(_ => Json(Created));
+
+        await api.PatchAsync("c", "ev1", TimedDraft());
+
+        Assert.Equal(["GET", "PATCH"], handler.Requests.Select(r => r.Method));
+        Assert.Contains("sendUpdates=none", handler.Requests[1].Uri.Query, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/events/ev1", handler.Requests[1].Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.DoesNotContain("attendees", handler.Requests[1].Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 時間指定から終日へ変わる更新は_取った予定の全体を書き換え_参加者などを残す()
+    {
+        var existing = """{"id":"ev1","status":"confirmed","summary":"旧","attendees":[{"email":"a@example.com"}],"start":{"dateTime":"2026-12-14T09:00:00+09:00"},"end":{"dateTime":"2026-12-14T10:00:00+09:00"}}""";
+        var (api, handler) = Create(request => Json(request.Method == HttpMethod.Get ? existing : Created));
+
+        await api.PatchAsync("c", "ev1", new GoogleEventDraft("出張", null, null, new AllDayTiming(new DateOnly(2026, 12, 14), new DateOnly(2026, 12, 14))));
+
+        Assert.Equal(["GET", "PUT"], handler.Requests.Select(r => r.Method));
+        var body = handler.Requests[1].Body;
+        Assert.Contains("a@example.com", body, StringComparison.Ordinal);
+        Assert.Contains("\"start\":{\"date\":\"2026-12-14\"}", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("dateTime", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task deleteは通知を送らない_既に無ければGoneかNotFound()
+    {
+        var (api, handler) = Create(_ => Json("", HttpStatusCode.NoContent));
+        await api.DeleteAsync("c", "ev1");
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("DELETE", request.Method);
+        Assert.Contains("sendUpdates=none", request.Uri.Query, StringComparison.OrdinalIgnoreCase);
+
+        var (goneApi, _) = Create(_ => Json(Error(410, "deleted"), HttpStatusCode.Gone));
+        var ex = await Assert.ThrowsAsync<GoogleCallException>(() => goneApi.DeleteAsync("c", "ev1"));
+        Assert.Equal(GoogleErrorKind.Gone, ex.Kind);
+        Assert.DoesNotContain("Secret request details", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 書き込みの失敗も分類される_権限が無ければForbidden_混雑ならTransient()
+    {
+        var (forbidden, _) = Create(_ => Json(Error(403, "forbidden"), HttpStatusCode.Forbidden));
+        Assert.Equal(GoogleErrorKind.Forbidden, (await Assert.ThrowsAsync<GoogleCallException>(() => forbidden.InsertAsync("c", TimedDraft()))).Kind);
+
+        var (busy, _) = Create(_ => Json(Error(503, "backendError"), HttpStatusCode.ServiceUnavailable));
+        Assert.Equal(GoogleErrorKind.Transient, (await Assert.ThrowsAsync<GoogleCallException>(() => busy.InsertAsync("c", TimedDraft()))).Kind);
     }
 }
