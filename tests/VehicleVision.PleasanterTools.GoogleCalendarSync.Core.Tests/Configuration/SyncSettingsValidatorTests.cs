@@ -180,6 +180,14 @@ public class SyncSettingsValidatorTests
     }
 
     [Fact]
+    public void 親のIDの列は任意で_他の項目と同じ列や不正な列名はエラー()
+    {
+        Assert.Empty(Paths(Valid() with { Mapping = new() { RecurringEventId = "ClassB" } }));
+        Assert.Contains("mapping", Paths(Valid() with { Mapping = new() { RecurringEventId = "Title" } }));
+        Assert.Contains("mapping.recurringEventId", Paths(Valid() with { Mapping = new() { RecurringEventId = "Class B" } }));
+    }
+
+    [Fact]
     public void 開始と終了が同じ列ならエラー()
     {
         var settings = Valid() with { Mapping = new() { From = "DateA", To = "DateA" } };

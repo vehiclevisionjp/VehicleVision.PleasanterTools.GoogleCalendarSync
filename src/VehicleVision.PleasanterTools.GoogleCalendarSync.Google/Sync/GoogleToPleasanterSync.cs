@@ -79,7 +79,18 @@ public sealed class GoogleToPleasanterSync(
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>1 回反映する。失敗は例外（状態へ失敗として記録したうえで投げ直す）。</summary>
-    public async Task<GoogleToPleasanterResult> RunAsync(SyncSettings settings, CancellationToken cancellationToken = default)
+    public Task<GoogleToPleasanterResult> RunAsync(SyncSettings settings, CancellationToken cancellationToken = default) =>
+        RunAsync(settings, forceFullSync: false, cancellationToken);
+
+    /// <summary>
+    /// 期間を先へ進める（Issue #14）。<b>保存した <c>syncToken</c> を使わず、全件を取り直す。</b>
+    /// 差分では、日が進んで期間に入った定期の回は届かないため、定期ジョブ（日に 1 回など）から呼ぶ。
+    /// 既に取り込んだ回は内容が同じなので書き込まず、期間に新しく入った回だけが作られる。
+    /// </summary>
+    public Task<GoogleToPleasanterResult> AdvanceWindowAsync(SyncSettings settings, CancellationToken cancellationToken = default) =>
+        RunAsync(settings, forceFullSync: true, cancellationToken);
+
+    private async Task<GoogleToPleasanterResult> RunAsync(SyncSettings settings, bool forceFullSync, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
         if (settings.Direction == SyncDirection.PleasanterToGoogle)
@@ -89,7 +100,7 @@ public sealed class GoogleToPleasanterSync(
 
         try
         {
-            var result = await RunCoreAsync(settings, cancellationToken).ConfigureAwait(false);
+            var result = await RunCoreAsync(settings, forceFullSync, cancellationToken).ConfigureAwait(false);
             if (result.Failures.Count > 0)
             {
                 await states.RecordFailureAsync(
@@ -110,7 +121,7 @@ public sealed class GoogleToPleasanterSync(
         }
     }
 
-    private async Task<GoogleToPleasanterResult> RunCoreAsync(SyncSettings settings, CancellationToken cancellationToken)
+    private async Task<GoogleToPleasanterResult> RunCoreAsync(SyncSettings settings, bool forceFullSync, CancellationToken cancellationToken)
     {
         var site = await pleasanter.GetSiteAsync(settings.SiteId, cancellationToken).ConfigureAwait(false);
         var resolution = SiteTimingResolver.Resolve(settings, site);
@@ -127,7 +138,7 @@ public sealed class GoogleToPleasanterSync(
 
         var state = await states.GetAsync(settings.Id, cancellationToken).ConfigureAwait(false);
         var changes = await reader.ReadChangesAsync(
-            settings.GoogleCalendarId, state?.GoogleSyncToken,
+            settings.GoogleCalendarId, forceFullSync ? null : state?.GoogleSyncToken,
             singleEvents: settings.Recurrence.Mode == RecurrenceMode.Expand, cancellationToken).ConfigureAwait(false);
 
         var run = new Run(settings, resolution.Timing!, timeZone, _time.GetUtcNow());
@@ -242,7 +253,7 @@ public sealed class GoogleToPleasanterSync(
 
                 try
                 {
-                    await pleasanter.UpdateAsync(link.PleasanterReferenceId, Columns(run, values), cancellationToken).ConfigureAwait(false);
+                    await pleasanter.UpdateAsync(link.PleasanterReferenceId, Columns(run, ev, values), cancellationToken).ConfigureAwait(false);
                 }
                 catch (PleasanterCallException ex) when (ex.StatusCode == 404)
                 {
@@ -263,7 +274,7 @@ public sealed class GoogleToPleasanterSync(
 
     private async Task CreateAsync(Run run, GoogleEvent ev, PleasanterEventValues values, string hash, CancellationToken cancellationToken)
     {
-        var recordId = await pleasanter.CreateAsync(run.Settings.SiteId, Columns(run, values), cancellationToken).ConfigureAwait(false);
+        var recordId = await pleasanter.CreateAsync(run.Settings.SiteId, Columns(run, ev, values), cancellationToken).ConfigureAwait(false);
         try
         {
             await links.CreateAsync(
@@ -359,7 +370,7 @@ public sealed class GoogleToPleasanterSync(
     private static PleasanterEventValues ToValues(Run run, EventTiming timing, GoogleEvent ev) =>
         SyncValues.FromEvent(ev, timing, run.Settings.Mapping, run.Timing, run.TimeZone);
 
-    private static Dictionary<string, JsonNode?> Columns(Run run, PleasanterEventValues values)
+    private static Dictionary<string, JsonNode?> Columns(Run run, GoogleEvent ev, PleasanterEventValues values)
     {
         var mapping = run.Settings.Mapping;
         var columns = new Dictionary<string, JsonNode?>(StringComparer.Ordinal)
@@ -376,6 +387,11 @@ public sealed class GoogleToPleasanterSync(
         if (mapping.Location is not null)
         {
             columns[mapping.Location] = JsonValue.Create(values.Location ?? "");
+        }
+
+        if (mapping.RecurringEventId is not null && ev.RecurringEventId is not null)
+        {
+            columns[mapping.RecurringEventId] = JsonValue.Create(ev.RecurringEventId);
         }
 
         return columns;

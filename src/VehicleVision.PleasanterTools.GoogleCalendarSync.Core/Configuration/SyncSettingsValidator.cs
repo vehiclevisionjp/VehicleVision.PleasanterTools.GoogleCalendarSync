@@ -187,6 +187,7 @@ public static partial class SyncSettingsValidator
         ValidateTextColumn(mapping.Title, "mapping.title", required: true, errors);
         ValidateTextColumn(mapping.Description, "mapping.description", required: false, errors);
         ValidateTextColumn(mapping.Location, "mapping.location", required: false, errors);
+        ValidateTextColumn(mapping.RecurringEventId, "mapping.recurringEventId", required: false, errors);
 
         // 1 つの列を 2 つの項目へ割り当てると、片方の値でもう片方を上書きする。
         var assigned = new (string Path, string? Column)[]
@@ -196,6 +197,7 @@ public static partial class SyncSettingsValidator
             ("mapping.title", mapping.Title),
             ("mapping.description", mapping.Description),
             ("mapping.location", mapping.Location),
+            ("mapping.recurringEventId", mapping.RecurringEventId),
         };
         foreach (var group in assigned.Where(a => !string.IsNullOrEmpty(a.Column)).GroupBy(a => a.Column, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
@@ -268,7 +270,7 @@ public static partial class SyncSettingsValidator
             errors.Add(new("logicalDelete.value", "値は必須です。"));
         }
 
-        var mapped = new[] { settings.Mapping.From, settings.Mapping.To, settings.Mapping.Title, settings.Mapping.Description, settings.Mapping.Location };
+        var mapped = new[] { settings.Mapping.From, settings.Mapping.To, settings.Mapping.Title, settings.Mapping.Description, settings.Mapping.Location, settings.Mapping.RecurringEventId };
         if (mapped.Any(m => string.Equals(m, logical.Column, StringComparison.OrdinalIgnoreCase)))
         {
             errors.Add(new("logicalDelete.column", $"同期する項目の列（{logical.Column}）は、論理削除には使えません。"));

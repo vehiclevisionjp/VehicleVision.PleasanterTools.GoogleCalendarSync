@@ -427,6 +427,108 @@ public sealed class GoogleToPleasanterSyncTests : IDisposable
         Assert.All(rig.Calendar.Requests, r => Assert.False(r.SingleEvents));
     }
 
+    private static GoogleEvent Instance(string id, int day, string title = "定例", string updated = "2026-12-12T01:00:00Z") =>
+        Timed(id, title: title, updated: updated, recurringId: "s",
+            start: $"2026-12-{day}T09:00:00+09:00", end: $"2026-12-{day}T10:00:00+09:00");
+
+    [Fact]
+    public async Task 親のIDの列を指定すると_定期の各回にだけ親のIDを書く()
+    {
+        var settings = Settings() with { Mapping = new ColumnMapping { Location = "ClassA", RecurringEventId = "ClassB" } };
+        var rig = await BuildAsync(settings);
+        rig.Calendar.Events.Add(Instance("s_20261220", 20));
+        rig.Calendar.Events.Add(Timed("plain"));
+
+        await rig.Sync.RunAsync(rig.Settings);
+
+        var instance = (await rig.Links.FindByGoogleEventIdAsync("cfg1", "s_20261220"))!;
+        var plain = (await rig.Links.FindByGoogleEventIdAsync("cfg1", "plain"))!;
+        Assert.Equal("s", Col(rig.Pleasanter, instance.PleasanterReferenceId, "ClassB"));
+        Assert.False(rig.Pleasanter.Records[plain.PleasanterReferenceId].ContainsKey("ClassB"));
+    }
+
+    [Fact]
+    public async Task 定期の1回だけの変更は_その回のレコードだけを更新する()
+    {
+        var rig = await BuildAsync();
+        rig.Calendar.Events.Add(Instance("s_20261220", 20));
+        rig.Calendar.Events.Add(Instance("s_20261221", 21));
+        await rig.Sync.RunAsync(rig.Settings);
+
+        rig.Calendar.Events.Clear();
+        rig.Calendar.Events.Add(Instance("s_20261220", 20, title: "この回だけ変更", updated: "2026-12-12T02:00:00Z"));
+        rig.Calendar.NextToken = "T2";
+        var result = await rig.Sync.RunAsync(rig.Settings);
+
+        Assert.Equal(1, result.Updated);
+        var changed = (await rig.Links.FindByGoogleEventIdAsync("cfg1", "s_20261220"))!;
+        var other = (await rig.Links.FindByGoogleEventIdAsync("cfg1", "s_20261221"))!;
+        Assert.Equal("この回だけ変更", Col(rig.Pleasanter, changed.PleasanterReferenceId, "Title"));
+        Assert.Equal("定例", Col(rig.Pleasanter, other.PleasanterReferenceId, "Title"));
+    }
+
+    [Fact]
+    public async Task 定期の1回だけの取り消しは_その回のレコードだけを削除する()
+    {
+        var rig = await BuildAsync();
+        rig.Calendar.Events.Add(Instance("s_20261220", 20));
+        rig.Calendar.Events.Add(Instance("s_20261221", 21));
+        await rig.Sync.RunAsync(rig.Settings);
+
+        rig.Calendar.Events.Clear();
+        rig.Calendar.Events.Add(Cancelled("s_20261220"));
+        rig.Calendar.NextToken = "T2";
+        var result = await rig.Sync.RunAsync(rig.Settings);
+
+        Assert.Equal(1, result.Deleted);
+        Assert.Equal(EventLinkState.Deleted, (await rig.Links.FindByGoogleEventIdAsync("cfg1", "s_20261220"))!.State);
+        Assert.Equal(EventLinkState.Active, (await rig.Links.FindByGoogleEventIdAsync("cfg1", "s_20261221"))!.State);
+        Assert.Single(rig.Pleasanter.Records);
+    }
+
+    [Fact]
+    public async Task シリーズ全体の変更は_期間内の各回をまとめて更新する()
+    {
+        var rig = await BuildAsync();
+        rig.Calendar.Events.Add(Instance("s_20261220", 20));
+        rig.Calendar.Events.Add(Instance("s_20261221", 21));
+        rig.Calendar.Events.Add(Instance("s_20261222", 22));
+        await rig.Sync.RunAsync(rig.Settings);
+
+        rig.Calendar.Events.Clear();
+        foreach (var (id, day) in new[] { ("s_20261220", 20), ("s_20261221", 21), ("s_20261222", 22) })
+        {
+            rig.Calendar.Events.Add(Instance(id, day, title: "新しい名前", updated: "2026-12-12T02:00:00Z"));
+        }
+
+        rig.Calendar.NextToken = "T2";
+        var result = await rig.Sync.RunAsync(rig.Settings);
+
+        Assert.Equal(3, result.Updated);
+        Assert.All(rig.Pleasanter.Records.Values, r => Assert.Equal("新しい名前", r["Title"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task 期間を進めると_保存したsyncTokenを使わず全件を取り直し_期間に入った回だけを作る()
+    {
+        var rig = await BuildAsync();
+        rig.Calendar.Events.Add(Instance("s_20261220", 20));
+        await rig.Sync.RunAsync(rig.Settings);
+        Assert.Equal("T1", (await rig.States.GetAsync("cfg1"))!.GoogleSyncToken);
+
+        rig.Calendar.Events.Add(Instance("s_20261225", 25));
+        rig.Calendar.NextToken = "T9";
+        rig.Pleasanter.Calls.Clear();
+        var result = await rig.Sync.AdvanceWindowAsync(rig.Settings);
+
+        Assert.True(result.IsFullSync);
+        Assert.Null(rig.Calendar.Requests[^1].SyncToken);
+        Assert.Equal(1, result.Created);
+        Assert.Equal(1, result.Unchanged);
+        Assert.Equal(["create"], rig.Pleasanter.Calls);
+        Assert.Equal("T9", (await rig.States.GetAsync("cfg1"))!.GoogleSyncToken);
+    }
+
     // ---- 失敗 ----
 
     [Fact]
