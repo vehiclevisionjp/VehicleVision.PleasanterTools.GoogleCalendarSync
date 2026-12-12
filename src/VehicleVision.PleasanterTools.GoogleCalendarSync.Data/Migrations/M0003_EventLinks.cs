@@ -23,7 +23,7 @@ public sealed class M0003_EventLinks : Migration
 
         Create.Index("UX_EventLinks_Config_GoogleEventId").OnTable("EventLinks")
             .OnColumn("ConfigId").Ascending().OnColumn("GoogleEventId").Ascending().WithOptions().Unique();
-        Create.Index("UX_EventLinks_Config_ReferenceId").OnTable("EventLinks")
+        Create.Index("UX_EventLinks_Config_RecordId").OnTable("EventLinks")
             .OnColumn("ConfigId").Ascending().OnColumn("PleasanterReferenceId").Ascending().WithOptions().Unique();
         Create.Index("IX_EventLinks_Config_RecurringEventId").OnTable("EventLinks")
             .OnColumn("ConfigId").Ascending().OnColumn("RecurringEventId").Ascending();
