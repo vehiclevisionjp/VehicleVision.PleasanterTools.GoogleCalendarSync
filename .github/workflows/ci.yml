@@ -56,6 +56,37 @@ jobs:
           name: テスト結果
           path: TestResults/*.trx
           if-no-files-found: warn
+  # 管理画面（Svelte）の型検査・{} の検査・単体テスト・組み立て。組み立てた成果物は .Web の wwwroot/admin へ出る（コミットしない）。
+  # ジョブ名は CalendarFeed・Questionnaire と同じ「frontend」（必須ステータスチェックの名前をそろえる）
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend/package-lock.json
+      - name: 依存を復元する
+        run: npm ci --ignore-scripts
+      - name: 型と Svelte を検査する
+        run: npm run check
+      - name: "{} の省略が無いか検査する"
+        run: npm run lint:ts
+      - name: 単体テストを実行する
+        run: npm test
+      - name: 組み立てる
+        run: npx vite build
+      - name: 依存に既知の脆弱性が無いか検査する
+        run: npm audit --audit-level=moderate
   instructions:
     name: instructions
     runs-on: ubuntu-latest

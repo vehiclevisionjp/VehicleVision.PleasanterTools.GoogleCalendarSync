@@ -43,6 +43,7 @@ public static class GoogleCalendarSyncApp
         configure?.Invoke(builder);
 
         var app = builder.Build();
+        app.UseAdminSecurityHeaders();
         MapEndpoints(app);
         return app;
     }
@@ -124,6 +125,7 @@ public static class GoogleCalendarSyncApp
     public static void MapEndpoints(WebApplication app)
     {
         AdminEndpoints.Map(app);
+        app.MapAdminUi();
         ConfigEndpoints.Map(app);
         app.MapGet("/healthz", () => Results.Text("ok"));
 

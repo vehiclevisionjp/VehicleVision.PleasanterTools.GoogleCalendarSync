@@ -1,0 +1,37 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDirs": [
+      "..",
+      "svelte"
+    ],
+    "allowArbitraryExtensions": true,
+    "noEmit": true,
+    "incremental": false,
+    "tsBuildInfoFile": "tsbuildinfo.json"
+  },
+  "files": [
+    "../node_modules/svelte-check/dist/src/svelte-shims-v4.d.ts",
+    "../node_modules/svelte/svelte-html.d.ts"
+  ],
+  "include": [
+    "../src/**/*.ts",
+    "../src/**/*.svelte",
+    "svelte/src/**/*.ts",
+    "svelte/src/**/*.d.svelte.ts"
+  ],
+  "exclude": [
+    "../src/App.svelte",
+    "../src/components/AccountPanel.svelte",
+    "../src/components/AuditLogList.svelte",
+    "../src/components/ConfigEditor.svelte",
+    "../src/components/ConfigList.svelte",
+    "../src/components/ConfirmDialog.svelte",
+    "../src/components/LanguageSelect.svelte",
+    "../src/components/LoginPanel.svelte",
+    "../src/components/Modal.svelte",
+    "../src/components/Notice.svelte",
+    "../src/components/SetupPanel.svelte",
+    "../src/components/UserList.svelte"
+  ]
+}

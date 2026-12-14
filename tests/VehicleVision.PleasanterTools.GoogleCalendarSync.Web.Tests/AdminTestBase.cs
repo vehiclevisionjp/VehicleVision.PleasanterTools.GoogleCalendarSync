@@ -13,6 +13,7 @@ public abstract class AdminTestBase : IDisposable
 {
     protected const string Token = "setup-token-for-tests";
     protected const string AdminPassword = "correct horse battery staple";
+    protected string Dir => _dir;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"gcsync-admin-{Guid.NewGuid():N}");
     private readonly List<WebApplication> _apps = [];
 

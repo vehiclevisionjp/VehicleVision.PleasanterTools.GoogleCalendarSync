@@ -53,3 +53,31 @@ https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
 開発用（実行環境へ配布しない）:
 - markdownlint — MIT: https://github.com/DavidAnson/markdownlint/blob/main/LICENSE
 - KaTeX（markdownlint の推移的依存）— MIT: https://github.com/KaTeX/KaTeX/blob/main/LICENSE
+
+管理画面（Svelte。src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend）の依存 — npm。参照日 2026-12-14。いずれも寛容ライセンス（CalendarFeed の Frontend と同じ版）
+
+  svelte 5.59.2 / MIT / https://github.com/sveltejs/svelte
+  @sveltejs/vite-plugin-svelte 7.3.2 / MIT / https://github.com/sveltejs/vite-plugin-svelte
+  vite 8.4.0 / MIT / https://github.com/vitejs/vite
+  sass 1.108.2 / MIT / https://github.com/sass/dart-sass
+
+  書体とアイコン（アプリへ同梱する。コードではなくフォントのファイル）。**SIL Open Font License 1.1**
+  （フォントの再配布を許す。ソフトウェアとして単独で売らない限り同梱・再配布してよい。商用利用可）
+  書体（Zen Kaku Gothic New・Zen Maru Gothic・Myrica M）は VehicleVision.DesignReference 第 2.4 版（commit 0730ea9）の文字を絞った woff2 を、
+  CalendarFeed のリポジトリ（同じ commit の写し）から複写した（src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend/src/fonts/app/。出どころ・SHA-256 は SOURCE.json と manifest.json）。
+  元のフォントのデザインは変えていない。ライセンスの全文は同じフォルダの licenses/ にあり、配布物にも入る。
+  Zen Kaku Gothic New / SIL Open Font License 1.1 / https://github.com/google/fonts/tree/main/ofl/zenkakugothicnew
+  Zen Maru Gothic / SIL Open Font License 1.1 / https://github.com/google/fonts/tree/main/ofl/zenmarugothic
+  Myrica M / SIL Open Font License 1.1 + M+ FONTS LICENSE / https://myrica.estable.jp/
+  @fontsource/material-icons 5.3.0 / SIL Open Font License 1.1 / https://www.npmjs.com/package/@fontsource/material-icons
+    （Material Icons。上流（google/material-design-icons）は Apache-2.0 だが、npm パッケージは OFL-1.1 を宣言している）
+
+  開発のみ（ビルド・試験。配布物の JavaScript には含まれない）:
+  typescript 6.0.3 / Apache-2.0 / https://www.npmjs.com/package/typescript
+  typescript 7.0.2（別名 @typescript/native。svelte-check --tsgo 用）/ Apache-2.0 / https://www.npmjs.com/package/typescript
+  eslint 10.16.0 / MIT / https://www.npmjs.com/package/eslint
+  typescript-eslint 8.74.0 / MIT / https://www.npmjs.com/package/typescript-eslint
+  eslint-plugin-svelte 3.24.1 / MIT / https://www.npmjs.com/package/eslint-plugin-svelte
+  svelte-check 4.7.8 / MIT / https://www.npmjs.com/package/svelte-check
+  vitest 5.1.2 / MIT / https://www.npmjs.com/package/vitest
+  playwright-core 1.65.1 / Apache-2.0 / https://www.npmjs.com/package/playwright-core（スクリーンショット用。tools/screenshots）

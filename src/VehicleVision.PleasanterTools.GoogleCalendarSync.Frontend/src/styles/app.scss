@@ -1,0 +1,660 @@
+// 見た目の基準は VehicleVision.DesignReference（Web UI（アプリ・管理画面）の章。第 2.4 版）。
+// - 色・書体・余白・角丸・影・フォーカスリング・動きの設定は design-reference/ の 2 ファイルにある（DesignReference のコピー。ここでは直さない）。
+//   色は **明示型**: 既定はライト。OS の prefers-color-scheme には従わない（ダークの切り替えは持たない）。
+// - このファイルは、トークン（var(--color-*) など）だけで書く。**色コードは書かない**。
+// - CSP は style-src 'self'。インラインの style 属性・<style> は使えないので、見た目はすべてここへ書く。
+@use 'design-reference/colors-explicit.css';
+@use 'design-reference/app-base.css';
+
+// アイコンの下地（同梱した Material Icons）。中身はアイコンの名前（リガチャで字形へ置き換わる）。
+// **意味は文字でも書くこと**（アイコンだけのボタンは読み上げで何も伝わらない）。**aria-hidden="true" を必ず付ける**
+.material-icons {
+  font-family: 'Material Icons';
+  font-weight: normal;
+  font-style: normal;
+  font-size: 1.25em;
+  line-height: 1;
+  letter-spacing: normal;
+  white-space: nowrap;
+  vertical-align: -0.15em;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+
+.btn .material-icons {
+  margin-right: var(--space-1);
+}
+
+code,
+.mono {
+  font-family: var(--font-code);
+  font-size: 0.9em;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+.small {
+  font-size: var(--fs-sm);
+}
+
+// ---- レイアウト ----
+// ヘッダーは鉄紺（DesignReference の .vv-header）。上の文字・縁は on-fill
+.shell-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  color: var(--color-on-fill);
+  background: var(--color-primary);
+  border-bottom: 1px solid var(--color-primary-edge);
+
+  .muted {
+    color: var(--color-on-fill);
+  }
+
+  :focus-visible {
+    outline-color: var(--color-on-fill);
+  }
+}
+
+.brand {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  flex: 1;
+}
+
+.nav button {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  color: var(--color-on-fill);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.nav button:hover {
+  background: var(--color-primary-hover);
+}
+
+// 現在のページ: 太字 + 下線（色の違いだけにしない）
+.nav button[aria-current='page'] {
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--color-on-fill);
+}
+
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.header-tools select {
+  width: auto;
+}
+
+button {
+  white-space: nowrap;
+}
+
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-12);
+}
+
+.card {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 420px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+// ---- フォーム ----
+label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.field {
+  margin-bottom: var(--space-4);
+}
+
+.field .hint {
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+
+// 「必須」「任意」は文字で書いてある（色だけにしない）
+.mark {
+  margin-left: var(--space-2);
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  color: var(--color-text-muted);
+}
+
+input[type='text'],
+input[type='password'],
+input[type='number'],
+input[type='email'],
+input[type='url'],
+select,
+textarea {
+  width: 100%;
+  min-height: var(--control-h);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: var(--color-text-muted);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-primary-text);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+textarea {
+  min-height: 96px;
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+  resize: vertical;
+}
+
+// 無効: 色を落として枠だけにする（透過にしない）
+input:disabled,
+select:disabled,
+textarea:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  min-height: 0;
+  height: 20px;
+  accent-color: var(--color-primary-text);
+}
+
+.grid {
+  display: grid;
+  gap: 0 var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+fieldset {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+legend {
+  padding: 0 var(--space-2);
+  font-weight: 700;
+}
+
+// ---- ボタン ----
+// 既定は副次（縁取り）、.primary は主要（鉄紺）、.danger は危険（茜）。DesignReference の .vv-btn-*
+button.btn,
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--control-h);
+  padding: 0 var(--space-4);
+  font: inherit;
+  font-family: var(--font-heading);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary-text);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    filter 0.15s;
+}
+
+button.btn:hover:not(:disabled),
+.btn-link:hover:not(:disabled) {
+  background: var(--color-primary-subtle);
+}
+
+button.btn.primary {
+  color: var(--color-on-fill);
+  background: var(--color-primary);
+  border-color: var(--color-primary-edge);
+}
+
+button.btn.primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+button.btn.danger {
+  color: var(--color-on-fill);
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+button.btn.danger:hover:not(:disabled) {
+  background: var(--color-danger);
+  filter: brightness(0.9);
+}
+
+button.btn.small {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--fs-xs);
+}
+
+// 無効: 色を落として枠だけにする（透過にしない）
+button.btn:disabled {
+  color: var(--color-text-muted);
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  cursor: not-allowed;
+  filter: none;
+}
+
+.btn-link {
+  width: 100%;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+// ---- 通知 ----
+// 淡い面 + 縁と左の帯 + 種類を示す記号（色だけで伝えない）。本文は --color-text。DesignReference の .vv-alert
+.notice {
+  --notice-c: var(--color-danger-text);
+  --notice-bg: var(--color-danger-subtle);
+
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text);
+  background: var(--notice-bg);
+  border: 1px solid var(--notice-c);
+  border-left-width: 6px;
+  border-radius: var(--radius-md);
+}
+
+.notice::before {
+  content: '×';
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-top: 1px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-surface);
+  background: var(--notice-c);
+  border-radius: 50%;
+}
+
+.notice.ok {
+  --notice-c: var(--color-success-text);
+  --notice-bg: var(--color-success-subtle);
+}
+
+.notice.ok::before {
+  content: '✓';
+}
+
+.notice.warn {
+  --notice-c: var(--color-warning-text);
+  --notice-bg: var(--color-warning-subtle);
+}
+
+.notice.warn::before {
+  content: '!';
+}
+
+// ---- 表 ----
+// 見出し行は鉄紺・白文字、行は罫線で区切る。DesignReference の .vv-table
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+th,
+td {
+  padding: var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+}
+
+th {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--color-on-fill);
+  background: var(--color-primary);
+  border-bottom-color: var(--color-primary-edge);
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tbody tr:hover {
+  background: var(--color-bg);
+}
+
+td.num,
+th.num {
+  text-align: right;
+}
+
+td.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+// ---- バッジ ----
+// 記号 + 文言（色だけにしない）。塗りの面 + 塗りの上の文字。DesignReference の .vv-badge
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1.7;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+}
+
+.badge.ok,
+.badge.bad {
+  color: var(--color-on-fill);
+  border-color: transparent;
+}
+
+.badge.ok {
+  background: var(--color-success);
+}
+
+.badge.bad {
+  background: var(--color-danger);
+}
+
+.badge.warn {
+  color: var(--color-on-warning);
+  background: var(--color-warning);
+  border-color: transparent;
+}
+
+.badge.ok::before {
+  content: '✓';
+}
+
+.badge.bad::before {
+  content: '×';
+}
+
+.badge.warn::before {
+  content: '!';
+}
+
+// ---- コピー欄・コード ----
+.copy-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.copy-row input {
+  font-family: var(--font-code);
+  font-size: var(--fs-sm);
+}
+
+.codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.codes li {
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-code);
+  text-align: center;
+  letter-spacing: 0.04em;
+  background: var(--color-bg);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+}
+
+// QR コードは、読み取れるように、ライト・ダークとも白地（on-fill は白で固定）
+.qr {
+  display: block;
+  width: 200px;
+  height: 200px;
+  margin: var(--space-2) auto var(--space-3);
+  padding: var(--space-2);
+  background: var(--color-on-fill);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  image-rendering: pixelated;
+}
+
+// ---- ダイアログ ----
+// <dialog> + showModal()。背面は --overlay-bg。DesignReference の .vv-dialog
+dialog {
+  width: min(560px, calc(100vw - var(--space-8)));
+  padding: var(--space-4) var(--space-6);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+dialog::backdrop {
+  background: var(--overlay-bg);
+}
+
+dialog.wide {
+  width: min(860px, calc(100vw - var(--space-8)));
+}
+
+// 危険な操作の確認: 上の帯 + 見出しの記号（色だけにしない）
+dialog.danger {
+  border-top: 6px solid var(--color-danger-text);
+}
+
+dialog.danger h2 {
+  color: var(--color-danger-text);
+}
+
+dialog.danger h2::before {
+  content: '!';
+  display: inline-grid;
+  place-items: center;
+  width: 1.2em;
+  height: 1.2em;
+  margin-right: 0.4em;
+  font-size: 0.8em;
+  line-height: 1;
+  vertical-align: 0.08em;
+  color: var(--color-surface);
+  background: var(--color-danger-text);
+  border-radius: 50%;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+// Windows のハイコントラスト: 枠で形を保つ
+@media (forced-colors: active) {
+  button.btn,
+  .btn-link,
+  input,
+  select,
+  textarea,
+  .notice,
+  .badge {
+    border-color: CanvasText;
+  }
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  // 狭い画面: 見出しの行を重ねず、ナビは横にスクロールさせる
+  .brand {
+    flex-basis: 100%;
+  }
+
+  .nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .header-tools {
+    margin-left: auto;
+  }
+
+  // 表は、1 行を 1 枚のカードのように縦に並べる（列の名前は data-label で添える）
+  table,
+  thead,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  tr {
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  td {
+    border: 0;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--fs-xs);
+    color: var(--color-text-muted);
+  }
+}
