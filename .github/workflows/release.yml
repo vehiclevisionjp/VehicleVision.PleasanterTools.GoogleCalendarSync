@@ -1,11 +1,30 @@
 # タグ・master・版整合性検査と dry-run の運用は Questionnaire から採用した。
+#
+# タグ vX.Y.Z で、GitHub Release（配布 ZIP）と nuget.org（dotnet tool。CLI だけ）へ公開する。手順は _documents/リリース手順.md。
+# verify は公開せず、配布 ZIP と nupkg の作成・確認まで行う。PR と dry-run（workflow_dispatch の既定）は verify だけが動く。
+# publish（GitHub Release）と publish-nuget（nuget.org）は、タグの push か dry_run=false の dispatch のときだけ動く。
+#
+# nuget.org への認証は Trusted Publishing（GitHub Actions の OIDC）。**長期の API キーは持たない。**
+# NuGet/login が OIDC トークンを nuget.org へ渡して、1 時間有効の API キーを受け取る。
+# 前提（管理者の作業。_documents/リリース手順.md「公開の準備」）:
+#   - nuget.org の Trusted Publishing に、このリポジトリ・このワークフロー（release.yml）のポリシーがあること
+#     （作った直後のポリシーは「7 日間だけ仮に有効」になることがあり、7 日のうちに公開が無いと無効になる。
+#      初回の公開に成功するとリポジトリ ID が固定されて恒久になる。タグを作る直前に、nuget.org の画面で状態を確かめる）
+#   - 変数 NUGET_ORG_USER（組織の変数）に、公開用の共用アカウントの nuget.org プロフィール名（メールアドレスではない）が入っていること
+#
+# **公開した版は取り消せない（nuget.org では削除できず、非推奨にできるだけ）。** タグも付け直せない。
+# 初回は両方の dry-run（release-run と、このワークフローの dispatch）を回してから、タグを作る。
+#
+# 参照した一次情報（2026-12-14 参照）
+#   - Trusted Publishing: https://learn.microsoft.com/nuget/nuget-org/trusted-publishing
+#   - NuGet/login v1.2.0: https://github.com/NuGet/login
 name: Release
 on:
   push:
     tags: ['v[0-9]*']
   pull_request:
     branches: [develop, master]
-    paths: ['.github/workflows/release*.yml', 'scripts/package.ps1', 'src/*Frontend/package*.json', 'src/*Web/*.csproj', 'scripts/release-check.ps1', 'Directory.Build.props', 'package*.json']
+    paths: ['.github/workflows/release*.yml', 'scripts/package.ps1', 'src/*Frontend/package*.json', 'src/*Web/*.csproj', 'src/*Cli/*.csproj', 'src/*Cli/*.cs', 'scripts/release-check.ps1', 'scripts/nupkg-check.ps1', 'Directory.Build.props', 'package*.json', 'README.md', 'LICENSING.md', 'LICENSE*', 'NOTICE']
   workflow_dispatch:
     inputs:
       dry_run:
@@ -28,6 +47,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       tag: ${{ steps.check.outputs.tag }}
+      version: ${{ steps.check.outputs.version }}
       prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
@@ -81,6 +101,24 @@ jobs:
             ${{ steps.package.outputs.zip }}
             ${{ steps.package.outputs.checksum }}
           if-no-files-found: error
+      # NuGet パッケージ（dotnet tool。CLI だけ）はここで作って確認する。nuget.org への公開は publish-nuget ジョブ。
+      - name: NuGet パッケージ（dotnet tool）を作る
+        # pdb は含めない（配布 ZIP と同じ）。常駐ホスト・管理画面は含まない（配布 ZIP だけ）
+        run: >
+          dotnet pack src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli.csproj
+          -c Release --no-restore -p:Version="$RELEASE_VERSION" -p:DebugType=None -p:DebugSymbols=false -o artifacts/nupkg
+        env:
+          RELEASE_VERSION: ${{ steps.check.outputs.version }}
+      - name: nupkg の中身を確認する
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.check.outputs.version }}
+        run: ./scripts/nupkg-check.ps1 -Directory artifacts/nupkg -Version $env:RELEASE_VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NuGet パッケージ
+          path: artifacts/nupkg/*.nupkg
+          if-no-files-found: error
   publish:
     name: release
     needs: verify
@@ -129,3 +167,67 @@ jobs:
           args=("$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --notes-file release-notes.md)
           if [ "$PRERELEASE" = 'true' ]; then args+=(--prerelease); fi
           gh release create "${args[@]}" release-assets/*.zip release-assets/*.zip.sha256 LICENSE NOTICE
+  publish-nuget:
+    name: publish-nuget
+    needs: verify
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # nuget.org へ渡す OIDC トークンを発行するために要る
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: NuGet パッケージ
+          path: nupkg
+      - name: nupkg の版がタグと一致するか確認する
+        env:
+          RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(nupkg/*.nupkg)
+          if [ "${#packages[@]}" -ne 1 ]; then echo "::error::nupkg が 1 つではありません"; exit 1; fi
+          expected="nupkg/VehicleVision.PleasanterTools.GoogleCalendarSync.${RELEASE_VERSION}.nupkg"
+          if [ "${packages[0]}" != "$expected" ]; then
+            echo "::error::nupkg(${packages[0]})がタグの版($expected)と合わない"; exit 1
+          fi
+          version=$(unzip -p "${packages[0]}" '*.nuspec' | sed -n 's:.*<version>\(.*\)</version>.*:\1:p')
+          if [ "$version" != "$RELEASE_VERSION" ]; then
+            echo "::error::nuspec の版($version)がタグの版($RELEASE_VERSION)と合わない"; exit 1
+          fi
+      - name: NuGet のユーザー名が設定されているか
+        env:
+          NUGET_ORG_USER: ${{ vars.NUGET_ORG_USER }}
+        run: |
+          if [ -z "$NUGET_ORG_USER" ]; then
+            echo "::error title=変数 NUGET_ORG_USER が未設定です::組織の変数 NUGET_ORG_USER に、公開用の共用アカウントの nuget.org プロフィール名（メールアドレスではない）を登録し、このリポジトリへ共有すること（_documents/リリース手順.md）"
+            exit 1
+          fi
+      - name: nuget.org の API キーを受け取る（OIDC。1 時間有効）
+        id: login
+        # 公開の認証を扱うので、コミットで固定する
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_ORG_USER }}
+      - name: nuget.org へ公開する
+        # --skip-duplicate は付けない。409 を何でも成功にして、ID 予約やポリシーの不備を隠すため。
+        # 同じ版の再実行（既に公開済み）だけを成功とみなす。
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        shell: bash
+        run: |
+          set +e
+          out=$(dotnet nuget push "nupkg/*.nupkg" --api-key "$NUGET_API_KEY" --source "https://api.nuget.org/v3/index.json" 2>&1)
+          rc=$?
+          set -e
+          echo "$out"
+          if [ "$rc" -ne 0 ]; then
+            if echo "$out" | grep -q "already exists and cannot be modified"; then
+              echo "::warning::この版は既に公開済みです。公開は行いませんでした"
+            else
+              exit "$rc"
+            fi
+          fi
