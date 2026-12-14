@@ -217,4 +217,29 @@ public sealed class WebAppTests : IDisposable
         await Assert.ThrowsAsync<VehicleVision.PleasanterTools.GoogleCalendarSync.Google.GoogleCredentialException>(
             () => composer.GetPairAsync(Settings("nokey", "z@example.com"), CancellationToken.None));
     }
+
+    [Fact]
+    public void メール通知は_設定がそろえば有効で_無ければ何もしない()
+    {
+        var off = GoogleCalendarSyncApp.Create(Args(worker: true));
+        _apps.Add(off);
+        Assert.IsType<NullSyncFailureNotifier>(off.Services.GetRequiredService<ISyncFailureNotifier>());
+
+        string[] mail = ["--MAIL_ENABLED=true", "--MAIL_SMTP_HOST=smtp.example.test", "--MAIL_FROM_ADDRESS=sync@example.test", "--Notification:To=ops@example.test"];
+        var on = GoogleCalendarSyncApp.Create([.. Args(worker: true), .. mail]);
+        _apps.Add(on);
+        Assert.IsType<Notifications.MailFailureNotifier>(on.Services.GetRequiredService<ISyncFailureNotifier>());
+    }
+
+    [Fact]
+    public void メール通知の設定の誤りは_値を出さずに起動を止める()
+    {
+        var ex = Assert.Throws<InvalidOperationException>(() => GoogleCalendarSyncApp.Create(
+        [
+            .. Args(worker: true), "--MAIL_ENABLED=true", "--MAIL_SMTP_HOST=smtp.example.test", "--MAIL_FROM_ADDRESS=sync@example.test",
+            "--MAIL_SMTP_PASSWORD=pw-SENTINEL", "--Notification:To=bad-SENTINEL",
+        ]));
+        Assert.Contains("Notification:To", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("SENTINEL", ex.Message, StringComparison.Ordinal);
+    }
 }

@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Http.Features;
 using VehicleVision.PleasanterTools.Core.Data;
+using VehicleVision.PleasanterTools.Core.Mail;
 using VehicleVision.PleasanterTools.Core.Security;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Core;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Data;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Google;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Google.Sync;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Admin;
+using VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Notifications;
 
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web;
 
@@ -39,7 +41,7 @@ public static class GoogleCalendarSyncApp
         builder.Services.AddSingleton(web);
         AddData(builder.Services, web, builder.Environment.ContentRootPath);
         AddAdmin(builder.Services, builder.Configuration);
-        AddSync(builder.Services, web);
+        AddSync(builder.Services, web, FailureMailOptions.FromConfiguration(builder.Configuration));
         configure?.Invoke(builder);
 
         var app = builder.Build();
@@ -88,7 +90,7 @@ public static class GoogleCalendarSyncApp
         services.AddSingleton<AdminAuthService>();
     }
 
-    private static void AddSync(IServiceCollection services, WebSettings web)
+    private static void AddSync(IServiceCollection services, WebSettings web, FailureMailOptions mail)
     {
         services.AddSingleton(sp => new WatchNotificationHandler(sp.GetRequiredService<WatchChannelStore>(), sp.GetRequiredService<ISyncTrigger>()));
         if (!web.WorkerEnabled)
@@ -100,6 +102,7 @@ public static class GoogleCalendarSyncApp
 
         var baseUrl = web.PleasanterBaseUrl
             ?? throw new InvalidOperationException("Pleasanter の URL（GOOGLECALENDARSYNC_Pleasanter__BaseUrl）が設定されていません。");
+        AddNotifier(services, mail);
         services.AddSingleton(new PleasanterClientFactory());
         services.AddSingleton(sp => new GoogleCalendarServiceFactory(
             new ServiceAccountCredentialProvider(new SyncConfigKeySource(sp.GetRequiredService<SyncConfigStore>()))));
@@ -110,11 +113,34 @@ public static class GoogleCalendarSyncApp
         services.AddSingleton(sp =>
         {
             var composer = sp.GetRequiredService<SyncComposer>();
-            return new PollingScheduler((settings, token) => composer.GetPairAsync(settings, token), sp.GetRequiredService<SyncStateStore>());
+            return new PollingScheduler(
+                (settings, token) => composer.GetPairAsync(settings, token), sp.GetRequiredService<SyncStateStore>(), sp.GetRequiredService<ISyncFailureNotifier>());
         });
         services.AddSingleton<ISyncTrigger>(sp => sp.GetRequiredService<PollingScheduler>());
         services.AddHostedService<SyncWorker>();
     }
+
+    /// <summary>失敗のメール通知。設定がそろっていれば送り、無ければ何もしない。設定の誤りは起動時に（値を出さずに）知らせる。</summary>
+    private static void AddNotifier(IServiceCollection services, FailureMailOptions mail)
+    {
+        mail.Validate();
+        if (mail.IsConfigured)
+        {
+            services.AddSingleton<ISyncFailureNotifier>(sp =>
+                new MailFailureNotifier(CreateTransport(mail.Mail, sp.GetRequiredService<ILoggerFactory>()), mail.Recipients(), mail.SubjectPrefix));
+        }
+        else
+        {
+            services.AddSingleton<ISyncFailureNotifier>(new NullSyncFailureNotifier());
+        }
+    }
+
+    private static IMailTransport CreateTransport(MailOptions options, ILoggerFactory loggers) => options.Transport switch
+    {
+        MailTransportKind.AmazonSes => new SesMailTransport(options, loggers.CreateLogger<SesMailTransport>()),
+        MailTransportKind.AzureCommunicationServices => new AcsMailTransport(options, loggers.CreateLogger<AcsMailTransport>()),
+        _ => new SmtpMailTransport(options, loggers.CreateLogger<SmtpMailTransport>()),
+    };
 
     private sealed class NoSyncTrigger : ISyncTrigger
     {

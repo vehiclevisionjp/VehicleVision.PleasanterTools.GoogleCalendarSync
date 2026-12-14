@@ -54,6 +54,12 @@ https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
 - markdownlint — MIT: https://github.com/DavidAnson/markdownlint/blob/main/LICENSE
 - KaTeX（markdownlint の推移的依存）— MIT: https://github.com/KaTeX/KaTeX/blob/main/LICENSE
 
+メール送信（共通部品。失敗の通知。Issue #44。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
+VehicleVision.PleasanterTools.Core.Mail 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
+https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+推移的依存（いずれも寛容ライセンス）: MailKit 5.0.0・MimeKit 4.x・BouncyCastle.Cryptography 2.x（MIT）、AWSSDK.SimpleEmailV2・AWSSDK.Core・AWSSDK.Extensions.Numerics（Apache-2.0）、
+Azure.Communication.Email・Azure.Core・Azure.Identity・System.ClientModel・Microsoft.Identity.Client（MIT）ほか Microsoft.Extensions.*・System.* の MIT のパッケージ
+
 管理画面（Svelte。src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend）の依存 — npm。参照日 2026-12-14。いずれも寛容ライセンス（CalendarFeed の Frontend と同じ版）
 
   svelte 5.59.2 / MIT / https://github.com/sveltejs/svelte
