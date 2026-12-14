@@ -20,6 +20,12 @@ public sealed class AdminAuthOptions
     /// <summary>1 分あたりの、同じ接続元からのログインの試行の上限。</summary>
     public int LoginAttemptsPerMinutePerIp { get; init; } = 20;
 
+    /// <summary>パスワードの後の、2 要素の確認の期限(この間に、コードを入力する)。</summary>
+    public TimeSpan PendingLifetime { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>認証アプリに表示する名前。</summary>
+    public string TotpIssuer { get; init; } = "Google Calendar Sync";
+
     /// <summary>1 分あたりの、同じログイン ID へのログインの試行の上限。</summary>
     public int LoginAttemptsPerMinutePerLoginId { get; init; } = 10;
 
@@ -41,10 +47,13 @@ public enum LoginStatus
 
     /// <summary>試行が多すぎる。</summary>
     RateLimited,
+
+    /// <summary>パスワードは合った。2 要素の確認(TOTP か復旧コード)が要る。まだ管理 API は使えない。</summary>
+    TotpRequired,
 }
 
 /// <summary>ログインの結果。</summary>
-public sealed record LoginResult(LoginStatus Status, string? SessionId = null, AdminUser? User = null);
+public sealed record LoginResult(LoginStatus Status, string? SessionId = null, AdminUser? User = null, int RecoveryCodesLeft = 0);
 
 /// <summary>最初の管理者の作成の結果。</summary>
 public enum SetupStatus
@@ -163,10 +172,186 @@ public sealed class AdminAuthService(
             return new LoginResult(LoginStatus.Failed);
         }
 
+        if (user.TotpEnabled)
+        {
+            // パスワードだけでは、管理 API を使えない。短い期限の Pending のセッションを渡し、コードの確認へ進ませる
+            var pending = await sessions.CreateAsync(user.Id, AdminSessionKinds.Pending, options.PendingLifetime, cancellationToken, AuditText.Safe(ip, 64), AuditText.Safe(userAgent, 200), null!).ConfigureAwait(false);
+            await AuditAsync("login.password", true, 200, user, "adminUser", user.Id.ToString(), "totpRequired", ip, cancellationToken).ConfigureAwait(false);
+            return new LoginResult(LoginStatus.TotpRequired, pending, user);
+        }
+
+        return await CompleteLoginAsync(user, ip, userAgent, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<LoginResult> CompleteLoginAsync(AdminUser user, string? ip, string? userAgent, CancellationToken cancellationToken)
+    {
         await users.RecordSuccessAsync(user.Id, cancellationToken).ConfigureAwait(false);
         var sessionId = await sessions.CreateAsync(user.Id, AdminSessionKinds.Session, options.SessionLifetime, cancellationToken, AuditText.Safe(ip, 64), AuditText.Safe(userAgent, 200), null!).ConfigureAwait(false);
         await AuditAsync("login", true, 200, user, "adminUser", user.Id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
         return new LoginResult(LoginStatus.Succeeded, sessionId, user);
+    }
+
+    /// <summary>
+    /// 2 要素の確認(TOTP のコード)。<paramref name="pendingSessionId"/> は、パスワードの後に渡した Pending のセッション。
+    /// 通れば Pending を消して、本物のセッションを作る。コードの間違いは、パスワードの間違いと同じロックアウトに数える。
+    /// 同じステップのコードの再利用は、合っていても拒む。
+    /// </summary>
+    public async Task<LoginResult> LoginTotpAsync(string? pendingSessionId, string? code, string? ip, string? userAgent, CancellationToken cancellationToken) =>
+        await SecondFactorAsync(pendingSessionId, "login.totp", ip, userAgent, cancellationToken, async user =>
+        {
+            var secret = await users.GetTotpSecretAsync(user.Id, cancellationToken).ConfigureAwait(false);
+            var step = string.IsNullOrEmpty(secret) ? null : Totp.Verify(secret, code, time.GetUtcNow());
+            return step is not null && await users.TryUseTotpStepAsync(user.Id, step.Value, cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+
+    /// <summary>2 要素の確認(復旧コード)。使ったコードは消える。</summary>
+    public async Task<LoginResult> LoginRecoveryAsync(string? pendingSessionId, string? code, string? ip, string? userAgent, CancellationToken cancellationToken)
+    {
+        var result = await SecondFactorAsync(pendingSessionId, "login.recovery", ip, userAgent, cancellationToken, async user =>
+        {
+            var normalized = Totp.NormalizeRecoveryCode(code);
+            return normalized is not null
+                && await users.TryUseRecoveryCodeAsync(user.Id, Totp.HashRecoveryCode(normalized), cancellationToken).ConfigureAwait(false);
+        }).ConfigureAwait(false);
+        if (result is { Status: LoginStatus.Succeeded, User: not null })
+        {
+            var left = await users.CountRecoveryCodesAsync(result.User.Id, cancellationToken).ConfigureAwait(false);
+            return result with { RecoveryCodesLeft = left };
+        }
+
+        return result;
+    }
+
+    private async Task<LoginResult> SecondFactorAsync(
+        string? pendingSessionId, string action, string? ip, string? userAgent, CancellationToken cancellationToken, Func<AdminUser, Task<bool>> verify)
+    {
+        var pending = string.IsNullOrEmpty(pendingSessionId) || pendingSessionId.Length > 256
+            ? null
+            : await sessions.FindAsync(pendingSessionId, cancellationToken).ConfigureAwait(false);
+        if (pending is null || pending.Kind != AdminSessionKinds.Pending || pending.ExpiresAt <= time.GetUtcNow())
+        {
+            await AuditAsync(action, false, 401, null, null, null, "noPending", ip, cancellationToken).ConfigureAwait(false);
+            return new LoginResult(LoginStatus.Failed);
+        }
+
+        var user = await users.FindByIdAsync(pending.UserId, cancellationToken).ConfigureAwait(false);
+        var window = time.GetUtcNow().ToUnixTimeSeconds() / 60;
+        var attempts = await rateLimits.HitAsync("totp:" + pending.UserId.ToString("N"), window, cancellationToken).ConfigureAwait(false);
+        if (user is null || user.IsDisabled || user.IsLocked(time.GetUtcNow()) || !user.TotpEnabled)
+        {
+            await sessions.DeleteAsync(pendingSessionId!, cancellationToken).ConfigureAwait(false);
+            await AuditAsync(action, false, 401, user, "adminUser", pending.UserId.ToString(), "unavailable", ip, cancellationToken).ConfigureAwait(false);
+            return new LoginResult(LoginStatus.Failed);
+        }
+
+        if (attempts > options.LoginAttemptsPerMinutePerLoginId)
+        {
+            await AuditAsync(action, false, 429, user, "adminUser", user.Id.ToString(), "rateLimited", ip, cancellationToken).ConfigureAwait(false);
+            return new LoginResult(LoginStatus.RateLimited);
+        }
+
+        if (!await verify(user).ConfigureAwait(false))
+        {
+            var failure = await users.RecordFailureAsync(user.Id, options.LockoutThreshold, options.LockoutDuration, cancellationToken).ConfigureAwait(false);
+            if (failure.LockedUntil is not null)
+            {
+                // ロックされたら、Pending も捨てる(パスワードから、やり直させる)
+                await sessions.DeleteAsync(pendingSessionId!, cancellationToken).ConfigureAwait(false);
+            }
+
+            await AuditAsync(action, false, 401, user, "adminUser", user.Id.ToString(), failure.LockedUntil is null ? "badCode" : "lockedNow", ip, cancellationToken).ConfigureAwait(false);
+            return new LoginResult(LoginStatus.Failed);
+        }
+
+        await sessions.DeleteAsync(pendingSessionId!, cancellationToken).ConfigureAwait(false);
+        var done = await CompleteLoginAsync(user, ip, userAgent, cancellationToken).ConfigureAwait(false);
+        await AuditAsync(action, true, 200, user, "adminUser", user.Id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
+        return done;
+    }
+
+    /// <summary>
+    /// TOTP の登録を始める(秘密鍵を作り、認証アプリへ渡す URI を返す)。パスワードの再入力が要る(盗まれたセッションで 2 要素を差し替えられないため)。
+    /// コードで確認するまでは有効にならない。
+    /// </summary>
+    public async Task<(string? Secret, string? Uri, string? Error)> BeginTotpAsync(AdminUser user, string? password, string? ip, CancellationToken cancellationToken)
+    {
+        if (!await PasswordMatchesAsync(user, password, cancellationToken).ConfigureAwait(false))
+        {
+            await AuditAsync("totp.begin", false, 403, user, "adminUser", user.Id.ToString(), "badPassword", ip, cancellationToken).ConfigureAwait(false);
+            return (null, null, "パスワードが違います。");
+        }
+
+        if (user.TotpEnabled)
+        {
+            return (null, null, "すでに 2 要素認証が有効です。先に無効にしてください。");
+        }
+
+        var secret = Totp.GenerateSecret();
+        await users.SetTotpPendingAsync(user.Id, secret, cancellationToken).ConfigureAwait(false);
+        await AuditAsync("totp.begin", true, 200, user, "adminUser", user.Id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
+        return (secret, Totp.ProvisioningUri(options.TotpIssuer, user.LoginId, secret), null);
+    }
+
+    /// <summary>確認のコードが合えば、TOTP を有効にし、復旧コード(この 1 度だけ表示)を返す。</summary>
+    public async Task<(IReadOnlyList<string>? RecoveryCodes, string? Error)> CompleteTotpAsync(AdminUser user, string? code, string? ip, CancellationToken cancellationToken)
+    {
+        var secret = await users.GetTotpPendingAsync(user.Id, cancellationToken).ConfigureAwait(false);
+        var step = string.IsNullOrEmpty(secret) ? null : Totp.Verify(secret, code, time.GetUtcNow());
+        if (step is null)
+        {
+            await AuditAsync("totp.enable", false, 400, user, "adminUser", user.Id.ToString(), string.IsNullOrEmpty(secret) ? "notStarted" : "badCode", ip, cancellationToken).ConfigureAwait(false);
+            return (null, "コードが合いません。認証アプリに表示されている最新の 6 桁を入力してください。");
+        }
+
+        var codes = Totp.GenerateRecoveryCodes();
+        await users.EnableTotpAsync(user.Id, secret!, step.Value, codes.Select(c => Totp.HashRecoveryCode(Totp.NormalizeRecoveryCode(c)!)).ToList(), cancellationToken).ConfigureAwait(false);
+        await AuditAsync("totp.enable", true, 200, user, "adminUser", user.Id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
+        return (codes, null);
+    }
+
+    /// <summary>自分の TOTP を無効にする(パスワードの再入力が要る)。ほかのセッションは消す。</summary>
+    public async Task<string?> DisableTotpAsync(AdminUser user, string sessionId, string? password, string? ip, CancellationToken cancellationToken)
+    {
+        if (!await PasswordMatchesAsync(user, password, cancellationToken).ConfigureAwait(false))
+        {
+            await AuditAsync("totp.disable", false, 403, user, "adminUser", user.Id.ToString(), "badPassword", ip, cancellationToken).ConfigureAwait(false);
+            return "パスワードが違います。";
+        }
+
+        await users.DisableTotpAsync(user.Id, cancellationToken).ConfigureAwait(false);
+        await sessions.DeleteForUserAsync(user.Id, sessionId, cancellationToken).ConfigureAwait(false);
+        await AuditAsync("totp.disable", true, 200, user, "adminUser", user.Id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
+        return null;
+    }
+
+    /// <summary>ほかの管理者の TOTP を解除する(認証アプリを失い、復旧コードも無い場合)。その利用者のセッションも消す。</summary>
+    public async Task<bool> ResetUserTotpAsync(AdminUser actor, Guid id, string? ip, CancellationToken cancellationToken)
+    {
+        var target = await users.FindByIdAsync(id, cancellationToken).ConfigureAwait(false);
+        if (target is null)
+        {
+            await AuditAsync("totp.reset", false, 404, actor, "adminUser", id.ToString(), "notFound", ip, cancellationToken).ConfigureAwait(false);
+            return false;
+        }
+
+        await users.DisableTotpAsync(id, cancellationToken).ConfigureAwait(false);
+        await sessions.DeleteForUserAsync(id, null!, cancellationToken).ConfigureAwait(false);
+        await AuditAsync("totp.reset", true, 200, actor, "adminUser", id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>残りの復旧コードの数。</summary>
+    public Task<int> CountRecoveryCodesAsync(AdminUser user, CancellationToken cancellationToken) => users.CountRecoveryCodesAsync(user.Id, cancellationToken);
+
+    private async Task<bool> PasswordMatchesAsync(AdminUser user, string? password, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length > PasswordPolicy.MaxLength)
+        {
+            return false;
+        }
+
+        var found = await users.FindForLoginAsync(user.LoginId, cancellationToken).ConfigureAwait(false);
+        return found is not null && hasher.Verify(password, found.Value.Item2);
     }
 
     /// <summary>セッション ID から、ログイン中の利用者を引く。期限切れ・無効化・別の種類のセッションは <see langword="null"/>。</summary>

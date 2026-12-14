@@ -2,16 +2,51 @@
   import { api } from '../lib/api';
   import { errorText } from '../lib/errors';
   import { t } from '../lib/i18n/state.svelte';
-  import type { Me } from '../lib/types';
+  import type { LoginResponse, Me } from '../lib/types';
   import LanguageSelect from './LanguageSelect.svelte';
   import Notice from './Notice.svelte';
 
-  let { notice = '', onsignedin }: { notice?: string; onsignedin: (me: Me) => void } = $props();
+  let { notice = '', onsignedin }: { notice?: string; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
 
   let loginId = $state('');
   let password = $state('');
   let busy = $state(false);
   let error = $state('');
+  // 2 要素認証の段階（パスワードは通っている）
+  let step = $state<'password' | 'totp' | 'recovery'>('password');
+  let code = $state('');
+
+  function finish(value: LoginResponse): void {
+    if (value.step === 'totp') {
+      step = 'totp';
+      code = '';
+      return;
+    }
+
+    onsignedin(value.user, value.recoveryCodesLeft);
+  }
+
+  async function submitCode(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    busy = true;
+    error = '';
+    const result = step === 'recovery' ? await api.loginRecovery(code.trim()) : await api.loginTotp(code.trim());
+    busy = false;
+    if (!result.ok) {
+      code = '';
+      // 期限切れ・ロックも同じ応答。パスワードの段階へ戻して、やり直せるようにする
+      error = result.status === 401 ? t('loginFailed') : errorText(result);
+      return;
+    }
+
+    finish(result.value);
+  }
+
+  function back(): void {
+    step = 'password';
+    code = '';
+    error = '';
+  }
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -26,7 +61,7 @@
     }
 
     password = '';
-    onsignedin(login.value);
+    finish(login.value);
   }
 </script>
 
@@ -38,6 +73,34 @@
     </div>
     {#if notice}<Notice kind="ok">{notice}</Notice>{/if}
     {#if error}<Notice>{error}</Notice>{/if}
+    {#if step !== 'password'}
+      <form onsubmit={submitCode}>
+        <h2>{t('totpLoginTitle')}</h2>
+        <p class="hint">{step === 'recovery' ? t('recoveryLoginHint') : t('totpLoginHint')}</p>
+        <div class="field">
+          <label for="login-code">{step === 'recovery' ? t('recoveryCode') : t('totpCode')}</label>
+          <input
+            id="login-code"
+            type="text"
+            class="mono"
+            autocomplete="one-time-code"
+            inputmode={step === 'recovery' ? 'text' : 'numeric'}
+            required
+            maxlength="16"
+            autocapitalize="off"
+            spellcheck="false"
+            bind:value={code}
+          />
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" onclick={back}>{t('backToLogin')}</button>
+          <button type="button" class="btn" onclick={() => ((step = step === 'recovery' ? 'totp' : 'recovery'), (code = ''), (error = ''))}>
+            {step === 'recovery' ? t('totpUseApp') : t('totpUseRecovery')}
+          </button>
+          <button class="btn primary" type="submit" disabled={busy}>{t('totpVerify')}</button>
+        </div>
+      </form>
+    {:else}
     <form onsubmit={submit}>
       <div class="field">
         <label for="login-id">{t('loginId')}</label>
@@ -49,5 +112,6 @@
       </div>
       <button class="btn primary" type="submit" disabled={busy}>{t('loginSubmit')}</button>
     </form>
+    {/if}
   </div>
 </div>

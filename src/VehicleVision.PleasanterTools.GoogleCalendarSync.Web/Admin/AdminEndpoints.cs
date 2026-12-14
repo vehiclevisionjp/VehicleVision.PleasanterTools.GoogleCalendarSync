@@ -30,7 +30,13 @@ public static class AdminEndpoints
     public sealed record SetDisabledRequest(bool Disabled);
 
     /// <summary>外へ返す利用者の形（パスワードのハッシュなどは含めない）。</summary>
-    public sealed record UserView(Guid Id, string LoginId, string Role, bool IsDisabled, DateTimeOffset? LastLoginAt, DateTimeOffset CreatedAt);
+    public sealed record UserView(Guid Id, string LoginId, string Role, bool IsDisabled, DateTimeOffset? LastLoginAt, DateTimeOffset CreatedAt, bool TotpEnabled);
+
+    /// <summary>2 要素の確認のコードの要求(TOTP のコード、または復旧コード)。</summary>
+    public sealed record CodeRequest(string? Code);
+
+    /// <summary>パスワードの再入力が要る操作の要求。</summary>
+    public sealed record PasswordRequest(string? Password);
 
     /// <summary>外へ返す監査ログの 1 行。</summary>
     public sealed record AuditView(DateTimeOffset OccurredAt, string Action, bool Succeeded, int? StatusCode, string? ActorLoginId, string? TargetType, string? TargetId, string? DetailJson, string? IpAddress);
@@ -42,17 +48,25 @@ public static class AdminEndpoints
         auth.MapGet("/status", async (AdminAuthService service, CancellationToken ct) => Results.Json(new { needsSetup = await service.NeedsSetupAsync(ct) }));
         auth.MapPost("/setup", SetupAsync);
         auth.MapPost("/login", LoginAsync);
+        auth.MapPost("/login/totp", (CodeRequest request, HttpContext context, AdminAuthService service, AdminAuthOptions options) =>
+            SecondFactorAsync(context, options, (pending, ip, ua) => service.LoginTotpAsync(pending, request.Code, ip, ua, context.RequestAborted)));
+        auth.MapPost("/login/recovery", (CodeRequest request, HttpContext context, AdminAuthService service, AdminAuthOptions options) =>
+            SecondFactorAsync(context, options, (pending, ip, ua) => service.LoginRecoveryAsync(pending, request.Code, ip, ua, context.RequestAborted)));
 
         var session = app.MapGroup("/api/auth").AddEndpointFilter(RequireRole(AdminRoles.Viewer));
         session.MapPost("/logout", LogoutAsync);
         session.MapGet("/me", (HttpContext context) => Results.Json(ToView(CurrentUser(context))));
         session.MapPost("/password", ChangePasswordAsync);
+        session.MapPost("/totp/begin", BeginTotpAsync);
+        session.MapPost("/totp/complete", CompleteTotpAsync);
+        session.MapPost("/totp/disable", DisableTotpAsync);
 
         var admin = app.MapGroup("/api/admin").AddEndpointFilter(RequireRole(AdminRoles.Administrator));
         admin.MapGet("/users", async (AdminAuthService service, CancellationToken ct) => Results.Json((await service.ListUsersAsync(ct)).Select(ToView)));
         admin.MapPost("/users", CreateUserAsync);
         admin.MapPut("/users/{id:guid}/role", SetRoleAsync);
         admin.MapPut("/users/{id:guid}/disabled", SetDisabledAsync);
+        admin.MapPost("/users/{id:guid}/totp/reset", ResetTotpAsync);
         admin.MapGet("/audit-logs", ListAuditAsync);
     }
 
@@ -107,24 +121,66 @@ public static class AdminEndpoints
     private static async Task<IResult> LoginAsync(LoginRequest request, HttpContext context, AdminAuthService service, AdminAuthOptions options)
     {
         var result = await service.LoginAsync(request.LoginId, request.Password, ClientIp(context), context.Request.Headers.UserAgent.ToString(), context.RequestAborted).ConfigureAwait(false);
+        return LoginResponse(context, options, result);
+    }
+
+    private static async Task<IResult> SecondFactorAsync(
+        HttpContext context, AdminAuthOptions options, Func<string?, string?, string?, Task<LoginResult>> verify)
+    {
+        var result = await verify(context.Request.Cookies[CookieName], ClientIp(context), context.Request.Headers.UserAgent.ToString()).ConfigureAwait(false);
+        return LoginResponse(context, options, result);
+    }
+
+    private static IResult LoginResponse(HttpContext context, AdminAuthOptions options, LoginResult result)
+    {
         switch (result.Status)
         {
             case LoginStatus.Succeeded:
-                context.Response.Cookies.Append(CookieName, result.SessionId!, new CookieOptions
-                {
-                    HttpOnly = true,
-                    Secure = options.SecureCookie,
-                    SameSite = SameSiteMode.Strict,
-                    Path = "/",
-                    MaxAge = options.SessionLifetime,
-                });
-                return Results.Json(ToView(result.User!));
+                SetCookie(context, options, result.SessionId!, options.SessionLifetime);
+                return Results.Json(new { step = "done", user = ToView(result.User!), recoveryCodesLeft = result.RecoveryCodesLeft });
+            case LoginStatus.TotpRequired:
+                // 短い期限の Pending のセッション。これでは管理 API は使えない
+                SetCookie(context, options, result.SessionId!, options.PendingLifetime);
+                return Results.Json(new { step = "totp" });
             case LoginStatus.RateLimited:
                 return Results.Json(new { error = "試行が多すぎます。しばらくしてからやり直してください。" }, statusCode: StatusCodes.Status429TooManyRequests);
             default:
-                return Results.Json(new { error = "ログイン ID かパスワードが違います。" }, statusCode: StatusCodes.Status401Unauthorized);
+                return Results.Json(new { error = "ログイン ID・パスワード、またはコードが違います。" }, statusCode: StatusCodes.Status401Unauthorized);
         }
     }
+
+    private static void SetCookie(HttpContext context, AdminAuthOptions options, string value, TimeSpan lifetime) =>
+        context.Response.Cookies.Append(CookieName, value, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = options.SecureCookie,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+            MaxAge = lifetime,
+        });
+
+    private static async Task<IResult> BeginTotpAsync(PasswordRequest request, HttpContext context, AdminAuthService service)
+    {
+        var (secret, uri, error) = await service.BeginTotpAsync(CurrentUser(context), request.Password, ClientIp(context), context.RequestAborted).ConfigureAwait(false);
+        return error is null ? Results.Json(new { secret, uri }) : Results.Json(new { error }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    private static async Task<IResult> CompleteTotpAsync(CodeRequest request, HttpContext context, AdminAuthService service)
+    {
+        var (codes, error) = await service.CompleteTotpAsync(CurrentUser(context), request.Code, ClientIp(context), context.RequestAborted).ConfigureAwait(false);
+        return error is null ? Results.Json(new { recoveryCodes = codes }) : Results.Json(new { error }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    private static async Task<IResult> DisableTotpAsync(PasswordRequest request, HttpContext context, AdminAuthService service)
+    {
+        var error = await service.DisableTotpAsync(CurrentUser(context), CurrentSessionId(context), request.Password, ClientIp(context), context.RequestAborted).ConfigureAwait(false);
+        return error is null ? Results.StatusCode(StatusCodes.Status204NoContent) : Results.Json(new { error }, statusCode: StatusCodes.Status400BadRequest);
+    }
+
+    private static async Task<IResult> ResetTotpAsync(Guid id, HttpContext context, AdminAuthService service) =>
+        await service.ResetUserTotpAsync(CurrentUser(context), id, ClientIp(context), context.RequestAborted).ConfigureAwait(false)
+            ? Results.StatusCode(StatusCodes.Status204NoContent)
+            : Results.Json(new { error = "利用者が見つかりません。" }, statusCode: StatusCodes.Status404NotFound);
 
     private static async Task<IResult> LogoutAsync(HttpContext context, AdminAuthService service)
     {
@@ -179,5 +235,5 @@ public static class AdminEndpoints
         return Results.Json(entries.Select(e => new AuditView(e.OccurredAt, e.Action, e.Succeeded, e.StatusCode, e.ActorLoginId, e.TargetType, e.TargetId, e.DetailJson, e.IpAddress)));
     }
 
-    private static UserView ToView(AdminUser user) => new(user.Id, user.LoginId, user.Role, user.IsDisabled, user.LastLoginAt, user.CreatedAt);
+    private static UserView ToView(AdminUser user) => new(user.Id, user.LoginId, user.Role, user.IsDisabled, user.LastLoginAt, user.CreatedAt, user.TotpEnabled);
 }

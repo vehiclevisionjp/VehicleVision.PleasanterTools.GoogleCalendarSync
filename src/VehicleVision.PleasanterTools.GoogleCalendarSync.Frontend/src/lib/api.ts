@@ -1,5 +1,5 @@
 import { language } from './i18n/state.svelte';
-import type { AdminUser, AuditEntry, ConfigView, Me, Role, SyncSettings } from './types';
+import type { AdminUser, AuditEntry, ConfigView, LoginResponse, Me, Role, SyncSettings } from './types';
 
 /**
  * 呼び出しの結果。**例外を投げずに返す**（画面は「通った / 通らなかった」と理由を出し分ける）。
@@ -51,7 +51,12 @@ export const api = {
   // ---- 認証 ----
   status: () => get<{ needsSetup: boolean }>('/auth/status'),
   setup: (setupToken: string, loginId: string, password: string) => post<void>('/auth/setup', { setupToken, loginId, password }),
-  login: (loginId: string, password: string) => post<Me>('/auth/login', { loginId, password }),
+  login: (loginId: string, password: string) => post<LoginResponse>('/auth/login', { loginId, password }),
+  loginTotp: (code: string) => post<LoginResponse>('/auth/login/totp', { code }),
+  loginRecovery: (code: string) => post<LoginResponse>('/auth/login/recovery', { code }),
+  totpBegin: (password: string) => post<{ secret: string; uri: string }>('/auth/totp/begin', { password }),
+  totpComplete: (code: string) => post<{ recoveryCodes: string[] }>('/auth/totp/complete', { code }),
+  totpDisable: (password: string) => post<void>('/auth/totp/disable', { password }),
   logout: () => post<void>('/auth/logout'),
   me: () => get<Me>('/auth/me'),
   changePassword: (currentPassword: string, newPassword: string) => post<void>('/auth/password', { currentPassword, newPassword }),
@@ -70,6 +75,7 @@ export const api = {
   users: () => get<AdminUser[]>('/admin/users'),
   createUser: (loginId: string, password: string, role: Role) => post<AdminUser>('/admin/users', { loginId, password, role }),
   setUserRole: (id: string, role: Role) => put<void>(`/admin/users/${enc(id)}/role`, { role }),
+  resetUserTotp: (id: string) => post<void>(`/admin/users/${enc(id)}/totp/reset`),
   setUserDisabled: (id: string, disabled: boolean) => put<void>(`/admin/users/${enc(id)}/disabled`, { disabled }),
 
   // ---- 監査ログ ----

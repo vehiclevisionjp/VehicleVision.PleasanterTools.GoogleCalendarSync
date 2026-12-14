@@ -8,6 +8,7 @@
   import ConfigList from './components/ConfigList.svelte';
   import LanguageSelect from './components/LanguageSelect.svelte';
   import LoginPanel from './components/LoginPanel.svelte';
+  import Notice from './components/Notice.svelte';
   import SetupPanel from './components/SetupPanel.svelte';
   import UserList from './components/UserList.svelte';
 
@@ -41,8 +42,10 @@
     history.pushState(null, '', next === 'configs' ? `${ROOT}/` : `${ROOT}/${next}`);
   }
 
-  function enter(value: Me): void {
+  function enter(value: Me, recoveryCodesLeft: number | null = null): void {
     me = value;
+    notice = recoveryCodesLeft === null ? '' : t('recoveryLeft', { count: recoveryCodesLeft });
+
     const wanted = tabFromPath();
     tab = visibleTabs.some((x) => x.id === wanted) ? wanted : 'configs';
     phase = 'app';
@@ -100,7 +103,7 @@
     }}
   />
 {:else if phase === 'login'}
-  <LoginPanel {notice} onsignedin={enter} />
+  <LoginPanel {notice} onsignedin={(value, left) => enter(value, left)} />
 {:else if me}
   <a class="skip-link" href="#main-content" onclick={skipToContent}>{t('skipToContent')}</a>
   <header class="shell-header">
@@ -117,6 +120,7 @@
     </div>
   </header>
   <main id="main-content" tabindex="-1">
+    {#if notice}<Notice kind="ok">{notice}</Notice>{/if}
     {#if tab === 'configs'}
       <ConfigList role={me.role} />
     {:else if tab === 'users'}
@@ -124,7 +128,7 @@
     {:else if tab === 'audit'}
       <AuditLogList />
     {:else}
-      <AccountPanel {me} />
+      <AccountPanel {me} onchanged={(value) => (me = value)} />
     {/if}
   </main>
 {/if}
