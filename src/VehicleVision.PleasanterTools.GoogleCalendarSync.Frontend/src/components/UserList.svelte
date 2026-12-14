@@ -4,6 +4,7 @@
   import { ROLE_LABELS } from '../lib/i18n/labels';
   import { dt, t } from '../lib/i18n/state.svelte';
   import type { AdminUser, Me, Role } from '../lib/types';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import Modal from './Modal.svelte';
   import Notice from './Notice.svelte';
 
@@ -18,6 +19,7 @@
   let password = $state('');
   let role = $state<Role>('Viewer');
   let busy = $state(false);
+  let resetTarget = $state<AdminUser | null>(null);
 
   async function load(): Promise<void> {
     const result = await api.users();
@@ -68,6 +70,22 @@
     await load();
   }
 
+  async function resetTotp(user: AdminUser): Promise<void> {
+    busy = true;
+    error = '';
+    message = '';
+    const result = await api.resetUserTotp(user.id);
+    busy = false;
+    resetTarget = null;
+    if (!result.ok) {
+      error = errorText(result);
+    } else {
+      message = t('totpResetDone');
+    }
+
+    await load();
+  }
+
   $effect(() => {
     void load();
   });
@@ -90,6 +108,7 @@
           <th>{t('colLoginId')}</th>
           <th>{t('colRole')}</th>
           <th>{t('colStatus')}</th>
+          <th>{t('colTotp')}</th>
           <th>{t('colLastLogin')}</th>
           <th>{t('colCreated')}</th>
           <th>{t('colActions')}</th>
@@ -110,12 +129,16 @@
               </select>
             </td>
             <td><span class="badge {user.isDisabled ? 'bad' : 'ok'}">{user.isDisabled ? t('userDisabledBadge') : t('statusEnabled')}</span></td>
+            <td><span class="badge {user.totpEnabled ? 'ok' : 'warn'}">{user.totpEnabled ? t('totpStateOn') : t('totpStateOff')}</span></td>
             <td>{dt(user.lastLoginAt)}</td>
             <td>{dt(user.createdAt)}</td>
             <td class="actions">
               <button type="button" class="btn small" disabled={user.id === me.id} onclick={() => toggle(user)}>
                 {user.isDisabled ? t('userEnable') : t('userDisable')}
               </button>
+              {#if user.totpEnabled}
+                <button type="button" class="btn small" onclick={() => (resetTarget = user)}>{t('totpReset')}</button>
+              {/if}
             </td>
           </tr>
         {/each}
@@ -148,4 +171,16 @@
       </div>
     </form>
   </Modal>
+{/if}
+
+{#if resetTarget}
+  {@const target = resetTarget}
+  <ConfirmDialog
+    title={t('totpReset')}
+    message={t('totpResetMessage', { loginId: target.loginId })}
+    danger
+    {busy}
+    oncancel={() => (resetTarget = null)}
+    onconfirm={() => resetTotp(target)}
+  />
 {/if}

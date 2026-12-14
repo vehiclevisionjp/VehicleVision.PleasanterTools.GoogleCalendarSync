@@ -9,7 +9,11 @@ export type Me = {
   isDisabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  totpEnabled: boolean;
 };
+
+/** ログインの応答。2 要素認証が要るときは、コードの確認の段階へ進む。 */
+export type LoginResponse = { step: 'done'; user: Me; recoveryCodesLeft: number | null } | { step: 'totp' };
 
 export type Direction = 'both' | 'googleToPleasanter' | 'pleasanterToGoogle';
 export type DetectionMode = 'polling' | 'webhook';
@@ -66,6 +70,7 @@ export type AdminUser = {
   isDisabled: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  totpEnabled: boolean;
 };
 
 export type AuditEntry = {

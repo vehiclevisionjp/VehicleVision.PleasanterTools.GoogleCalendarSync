@@ -60,6 +60,7 @@ https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
   @sveltejs/vite-plugin-svelte 7.3.2 / MIT / https://github.com/sveltejs/vite-plugin-svelte
   vite 8.4.0 / MIT / https://github.com/vitejs/vite
   sass 1.108.2 / MIT / https://github.com/sass/dart-sass
+  qrcode 1.5.4 / MIT / https://github.com/soldair/node-qrcode（2 要素認証の QR コードをブラウザで描く。配布物へ入るのは QR の符号化に使う dijkstrajs 1.0.3 / MIT のみ。推移的依存の pngjs・yargs 系は Node 用で、ブラウザ向けのビルドには含まれない。いずれも MIT または ISC）
 
   書体とアイコン（アプリへ同梱する。コードではなくフォントのファイル）。**SIL Open Font License 1.1**
   （フォントの再配布を許す。ソフトウェアとして単独で売らない限り同梱・再配布してよい。商用利用可）
@@ -73,6 +74,7 @@ https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
     （Material Icons。上流（google/material-design-icons）は Apache-2.0 だが、npm パッケージは OFL-1.1 を宣言している）
 
   開発のみ（ビルド・試験。配布物の JavaScript には含まれない）:
+  @types/qrcode 1.5.6 / MIT / https://www.npmjs.com/package/@types/qrcode
   typescript 6.0.3 / Apache-2.0 / https://www.npmjs.com/package/typescript
   typescript 7.0.2（別名 @typescript/native。svelte-check --tsgo 用）/ Apache-2.0 / https://www.npmjs.com/package/typescript
   eslint 10.16.0 / MIT / https://www.npmjs.com/package/eslint
