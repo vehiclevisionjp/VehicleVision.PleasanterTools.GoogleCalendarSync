@@ -6,6 +6,29 @@
     <RootNamespace>VehicleVision.PleasanterTools.GoogleCalendarSync.Cli</RootNamespace>
   </PropertyGroup>
 
+  <!--
+    dotnet tool として配布できる形にする（公開の手順は _documents/リリース手順.md）。
+    RID 非依存（framework-dependent）の単一パッケージで、.NET 10 ランタイムが前提。
+    配布するのは、Pleasanter への接続確認の CLI だけ（常駐のホスト・管理画面は配布 ZIP）。
+  -->
+  <PropertyGroup>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>google-calendar-sync</ToolCommandName>
+    <PackageId>VehicleVision.PleasanterTools.GoogleCalendarSync</PackageId>
+    <Description>Pleasanter と Google カレンダーを同期するツール（VehicleVision.PleasanterTools.GoogleCalendarSync）の、Pleasanter への接続確認のコマンドラインツール（プレビュー）。同期の常駐ホストと管理画面は含まず、GitHub Releases の配布 ZIP で提供します。</Description>
+    <PackageTags>pleasanter;vehiclevision;google-calendar;dotnet-tool</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- PackageLicenseFile（Directory.Build.props）は LICENSING.md を指す。dotnet tool の pack は自動では同梱しないので、ここで明示する（無いと NU5030）。
+         README・ライセンス全文（AGPL・商用）・NOTICE も、パッケージの直下へ同梱する -->
+    <None Include="..\..\README.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="..\..\LICENSING.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="" Visible="false" />
+    <None Include="..\..\LICENSE-COMMERCIAL.md" Pack="true" PackagePath="" Visible="false" />
+    <None Include="..\..\NOTICE" Pack="true" PackagePath="" Visible="false" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
   </ItemGroup>
