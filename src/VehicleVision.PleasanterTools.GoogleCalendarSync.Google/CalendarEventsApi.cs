@@ -60,9 +60,64 @@ public interface ICalendarEventsWriter
     Task DeleteAsync(string calendarId, string eventId, CancellationToken cancellationToken = default);
 }
 
-/// <summary><see cref="CalendarService"/> による <see cref="ICalendarEventsApi"/> と <see cref="ICalendarEventsWriter"/>。</summary>
-public sealed class CalendarEventsApi(CalendarService service) : ICalendarEventsApi, ICalendarEventsWriter
+/// <summary>通知のチャンネルを作った結果。</summary>
+/// <param name="ResourceId">Google が返したリソースの ID（チャンネルを止めるときに要る）。</param>
+/// <param name="ExpiresAt">失効の時刻（UTC）。</param>
+public sealed record WatchRegistration(string ResourceId, DateTimeOffset ExpiresAt);
+
+/// <summary>Google Calendar API の <c>events.watch</c> / <c>channels.stop</c>。<b>失敗は <see cref="GoogleCallException"/></b>。</summary>
+public interface ICalendarWatchApi
 {
+    /// <summary>予定の変更の通知を受けるチャンネルを作る。</summary>
+    /// <param name="calendarId">Google カレンダーの ID。</param>
+    /// <param name="channelId">チャンネルの ID（こちらで決める一意の値）。通知の <c>X-Goog-Channel-ID</c> で戻る。</param>
+    /// <param name="address">通知の宛先（HTTPS の URL）。</param>
+    /// <param name="token">通知の検証用のトークン。通知の <c>X-Goog-Channel-Token</c> で戻る。</param>
+    /// <param name="cancellationToken">取り消し。</param>
+    Task<WatchRegistration> WatchAsync(
+        string calendarId, string channelId, string address, string token, CancellationToken cancellationToken = default);
+
+    /// <summary>チャンネルを止める。既に無ければ <see cref="GoogleErrorKind.NotFound"/> か <see cref="GoogleErrorKind.Gone"/>。</summary>
+    Task StopAsync(string channelId, string resourceId, CancellationToken cancellationToken = default);
+}
+
+/// <summary><see cref="CalendarService"/> による <see cref="ICalendarEventsApi"/> と <see cref="ICalendarEventsWriter"/>、<see cref="ICalendarWatchApi"/>。</summary>
+public sealed class CalendarEventsApi(CalendarService service) : ICalendarEventsApi, ICalendarEventsWriter, ICalendarWatchApi
+{
+    /// <inheritdoc />
+    public async Task<WatchRegistration> WatchAsync(
+        string calendarId, string channelId, string address, string token, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(calendarId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(channelId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        ArgumentException.ThrowIfNullOrEmpty(token);
+
+        var request = service.Events.Watch(
+            new Channel { Id = channelId, Type = "web_hook", Address = address, Token = token }, calendarId);
+        var channel = await CallAsync(() => request.ExecuteAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(channel.ResourceId) || channel.Expiration is not { } expiration)
+        {
+            throw new GoogleCallException(GoogleErrorKind.Permanent, null, null, "Google の応答にリソース ID か失効の時刻がありません。");
+        }
+
+        return new WatchRegistration(channel.ResourceId, DateTimeOffset.FromUnixTimeMilliseconds(expiration));
+    }
+
+    /// <inheritdoc />
+    public async Task StopAsync(string channelId, string resourceId, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(channelId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(resourceId);
+
+        var request = service.Channels.Stop(new Channel { Id = channelId, ResourceId = resourceId });
+        await CallAsync(async () =>
+        {
+            await request.ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public async Task<EventsPage> ListAsync(EventsListRequest request, CancellationToken cancellationToken = default)
     {

@@ -75,7 +75,7 @@ public sealed class PollingScheduler(
     ISyncFailureNotifier? notifier = null,
     PollingOptions? options = null,
     TimeProvider? time = null,
-    string? owner = null)
+    string? owner = null) : ISyncTrigger
 {
     private readonly ISyncFailureNotifier _notifier = notifier ?? new NullSyncFailureNotifier();
     private readonly PollingOptions _options = options ?? new PollingOptions();
@@ -83,6 +83,7 @@ public sealed class PollingScheduler(
     private readonly string _owner = owner ?? Guid.NewGuid().ToString("N");
     private readonly Dictionary<string, Schedule> _schedules = [];
     private readonly Lock _gate = new();
+    private readonly SemaphoreSlim _wake = new(0, int.MaxValue);
 
     /// <summary>設定ごとの、次の予定と数え上げ。</summary>
     private sealed class Schedule
@@ -92,6 +93,30 @@ public sealed class PollingScheduler(
         public DateTimeOffset? LastWindowAdvance { get; set; }
         public int Failures { get; set; }
         public bool Notified { get; set; }
+
+        /// <summary>実行の最中に合図が来た（終わったら、間隔を待たずに次を行う）。</summary>
+        public bool Pending { get; set; }
+    }
+
+    /// <summary>
+    /// 設定の次の実行を、今にする（<c>webhook</c> の通知から呼ぶ）。<b>失敗の待ちの最中は早めない</b>
+    /// （通知が続いても、失敗を高速で繰り返さない）。知らない設定は <see langword="false"/>。
+    /// </summary>
+    public bool Trigger(string configId)
+    {
+        lock (_gate)
+        {
+            if (!_schedules.TryGetValue(configId, out var schedule) || schedule.Failures > 0)
+            {
+                return false;
+            }
+
+            schedule.NextDue = DateTimeOffset.MinValue;
+            schedule.Pending = true;
+        }
+
+        _wake.Release();
+        return true;
     }
 
     /// <summary>期限の来た設定を 1 回ずつ実行する。期限の来ていない設定は含めない。</summary>
@@ -147,7 +172,12 @@ public sealed class PollingScheduler(
 
             try
             {
-                await Task.Delay(_options.Tick, _time, cancellationToken).ConfigureAwait(false);
+                // 通知（Trigger）で早く起きる。起きなければ周期のとおり
+                await _wake.WaitAsync(_options.Tick, cancellationToken).ConfigureAwait(false);
+                while (_wake.Wait(0))
+                {
+                    // 重なった合図は 1 回にまとめる
+                }
             }
             catch (OperationCanceledException)
             {
@@ -162,6 +192,11 @@ public sealed class PollingScheduler(
         var lease = interval * 3 > _options.MinLeaseDuration ? interval * 3 : _options.MinLeaseDuration;
         var now = _time.GetUtcNow();
         var schedule = ScheduleOf(settings.Id);
+        lock (_gate)
+        {
+            // この実行が読む差分には、ここまでの合図が含まれる。実行の最中に来た合図だけを、次へ持ち越す
+            schedule.Pending = false;
+        }
 
         bool acquired;
         try
@@ -244,7 +279,7 @@ public sealed class PollingScheduler(
             recovered = schedule.Notified;
             schedule.Failures = 0;
             schedule.Notified = false;
-            schedule.NextDue = _time.GetUtcNow() + interval;
+            schedule.NextDue = schedule.Pending ? _time.GetUtcNow() : _time.GetUtcNow() + interval;
         }
 
         if (recovered)

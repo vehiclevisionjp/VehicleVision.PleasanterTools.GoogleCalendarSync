@@ -314,4 +314,47 @@ public sealed class CalendarEventsApiTests
         var (forbidden, _) = Create(_ => Json(Error(403, "forbidden"), HttpStatusCode.Forbidden));
         Assert.Equal(GoogleErrorKind.Forbidden, (await Assert.ThrowsAsync<GoogleCallException>(() => forbidden.GetAsync("c", "x"))).Kind);
     }
+
+    [Fact]
+    public async Task watchはチャンネルの設定を送り_リソースIDと失効の時刻を返す()
+    {
+        var (api, handler) = Create(_ => Json("""{"id":"ch1","resourceId":"RES","expiration":"1797033600000"}"""));
+
+        var result = await api.WatchAsync("team@group.calendar.google.com", "ch1", "https://sync.example.com/notify", "secret-token");
+
+        Assert.Equal("RES", result.ResourceId);
+        Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(1797033600000), result.ExpiresAt);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("POST", request.Method);
+        Assert.EndsWith("/calendars/team@group.calendar.google.com/events/watch", Uri.UnescapeDataString(request.Uri.AbsolutePath), StringComparison.Ordinal);
+        Assert.Contains("\"id\":\"ch1\"", request.Body, StringComparison.Ordinal);
+        Assert.Contains("\"type\":\"web_hook\"", request.Body, StringComparison.Ordinal);
+        Assert.Contains("\"address\":\"https://sync.example.com/notify\"", request.Body, StringComparison.Ordinal);
+        Assert.Contains("\"token\":\"secret-token\"", request.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task watchの応答にリソースIDが無ければ恒久的な失敗()
+    {
+        var (api, _) = Create(_ => Json("""{"id":"ch1"}"""));
+
+        var ex = await Assert.ThrowsAsync<GoogleCallException>(() => api.WatchAsync("c", "ch1", "https://x.example.com/", "t"));
+
+        Assert.Equal(GoogleErrorKind.Permanent, ex.Kind);
+    }
+
+    [Fact]
+    public async Task stopはチャンネルとリソースのIDを送り_既に無ければNotFound()
+    {
+        var (api, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.NoContent));
+        await api.StopAsync("ch1", "RES");
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("POST", request.Method);
+        Assert.EndsWith("/channels/stop", request.Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.Contains("\"resourceId\":\"RES\"", request.Body, StringComparison.Ordinal);
+
+        var (missing, _) = Create(_ => Json(Error(404, "notFound"), HttpStatusCode.NotFound));
+        var ex = await Assert.ThrowsAsync<GoogleCallException>(() => missing.StopAsync("ch1", "RES"));
+        Assert.Equal(GoogleErrorKind.NotFound, ex.Kind);
+    }
 }
