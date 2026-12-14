@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <AssemblyName>VehicleVision.PleasanterTools.GoogleCalendarSync.Web</AssemblyName>
+    <RootNamespace>VehicleVision.PleasanterTools.GoogleCalendarSync.Web</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Data\VehicleVision.PleasanterTools.GoogleCalendarSync.Data.csproj" />
+    <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Google\VehicleVision.PleasanterTools.GoogleCalendarSync.Google.csproj" />
+  </ItemGroup>
+
+</Project>
