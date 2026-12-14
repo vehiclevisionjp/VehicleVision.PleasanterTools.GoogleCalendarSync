@@ -209,9 +209,11 @@ public sealed class AdminAuthService(
     {
         var result = await SecondFactorAsync(pendingSessionId, "login.recovery", ip, userAgent, cancellationToken, async user =>
         {
-            var normalized = Totp.NormalizeRecoveryCode(code);
-            return normalized is not null
-                && await users.TryUseRecoveryCodeAsync(user.Id, Totp.HashRecoveryCode(normalized), cancellationToken).ConfigureAwait(false);
+            // 保管はハッシュ(salt 付き)なので、未使用のものと 1 つずつ照合し、合ったものを(1 回だけ)使用済みにする
+            var unused = await users.ListUnusedRecoveryCodeHashesAsync(user.Id, cancellationToken).ConfigureAwait(false);
+            var matched = Totp.FindRecoveryHash(code, unused);
+            return matched is not null
+                && await users.TryUseRecoveryCodeAsync(user.Id, matched, cancellationToken).ConfigureAwait(false);
         }).ConfigureAwait(false);
         if (result is { Status: LoginStatus.Succeeded, User: not null })
         {
@@ -304,7 +306,7 @@ public sealed class AdminAuthService(
         }
 
         var codes = Totp.GenerateRecoveryCodes();
-        await users.EnableTotpAsync(user.Id, secret!, step.Value, codes.Select(c => Totp.HashRecoveryCode(Totp.NormalizeRecoveryCode(c)!)).ToList(), cancellationToken).ConfigureAwait(false);
+        await users.EnableTotpAsync(user.Id, secret!, step.Value, codes.Select(Totp.HashRecoveryCode).ToList(), cancellationToken).ConfigureAwait(false);
         await AuditAsync("totp.enable", true, 200, user, "adminUser", user.Id.ToString(), null, ip, cancellationToken).ConfigureAwait(false);
         return (codes, null);
     }

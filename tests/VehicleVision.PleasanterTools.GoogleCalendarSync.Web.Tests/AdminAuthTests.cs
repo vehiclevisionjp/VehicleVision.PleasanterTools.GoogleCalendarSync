@@ -218,16 +218,18 @@ public sealed class AdminAuthTests : AdminTestBase
         Assert.True(hasher.Verify("password-123456", a));
         Assert.False(hasher.Verify("password-1234567", a));
         Assert.False(hasher.Verify("x", ""));
-        Assert.False(hasher.Verify("x", "pbkdf2-sha256$abc$AAAA$AAAA"));
-        Assert.False(hasher.Verify("x", "pbkdf2-sha256$999999999$AAAA$AAAA"));
-        Assert.False(hasher.Verify("x", "pbkdf2-sha256$1000$!!$!!"));
+        Assert.False(hasher.Verify("x", "v1$abc$AAAA$AAAA"));
+        Assert.False(hasher.Verify("x", "v1$999999999$AAAA$AAAA"));
+        Assert.False(hasher.Verify("x", "v1$1000$!!$!!"));
+        Assert.False(hasher.Verify("x", "pbkdf2-sha256$1000$AAAA$AAAA"));
         Assert.False(hasher.Verify("x", "bcrypt$1000$AAAA$AAAA"));
     }
 
     [Fact]
     public void 既定の反復回数は_推奨値以上()
     {
-        Assert.True(PasswordHasher.DefaultIterations >= 600_000);
+        // PBKDF2-HMAC-SHA512 の OWASP の推奨値（210,000）以上
+        Assert.True(PasswordHasher.DefaultIterations >= 210_000);
         Assert.Contains($"${PasswordHasher.DefaultIterations}$", new PasswordHasher().Hash("password-123456"), StringComparison.Ordinal);
     }
 

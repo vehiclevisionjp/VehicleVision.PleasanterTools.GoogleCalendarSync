@@ -60,6 +60,12 @@ https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 推移的依存（いずれも寛容ライセンス）: MailKit 5.0.0・MimeKit 4.x・BouncyCastle.Cryptography 2.x（MIT）、AWSSDK.SimpleEmailV2・AWSSDK.Core・AWSSDK.Extensions.Numerics（Apache-2.0）、
 Azure.Communication.Email・Azure.Core・Azure.Identity・System.ClientModel・Microsoft.Identity.Client（MIT）ほか Microsoft.Extensions.*・System.* の MIT のパッケージ
 
+管理者の認証（共通部品。パスワードのハッシュ・TOTP・復旧コード。Issue #58。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
+VehicleVision.PleasanterTools.Core.Web 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
+https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+推移的依存（いずれも寛容ライセンス）: Otp.NET 1.4.1（MIT。TOTP）、Fido2・Fido2.Models 4.3.3・System.Formats.Cbor・NSec.Cryptography（MIT。Core.Web の依存。本ツールは使わない）、
+libsodium 1.0.20（ISC）、Microsoft.IdentityModel.*・Microsoft.Extensions.*・Microsoft.Bcl.*（MIT）
+
 管理画面（Svelte。src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend）の依存 — npm。参照日 2026-12-14。いずれも寛容ライセンス（CalendarFeed の Frontend と同じ版）
 
   svelte 5.59.2 / MIT / https://github.com/sveltejs/svelte

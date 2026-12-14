@@ -8,7 +8,7 @@ namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Tests;
 public sealed class TotpApiTests : AdminTestBase
 {
     private static string CodeAt(string secret, int stepOffset = 0) =>
-        Totp.Code(secret, Totp.StepOf(DateTimeOffset.UtcNow) + stepOffset);
+        TotpTests.CodeAt(secret, DateTimeOffset.UtcNow.AddSeconds(30 * stepOffset));
 
     private record Enrolled(HttpClient Http, string Session, string Secret, IReadOnlyList<string> RecoveryCodes);
 
