@@ -22,3 +22,4 @@ vulnerable.json
 
 ## 管理画面（Svelte）。組み立て成果物は .Web の wwwroot/admin へ出る（コミットしない。CI・配布時に npm run build）
 src/*.Web/wwwroot/admin/
+.svelte-check/
