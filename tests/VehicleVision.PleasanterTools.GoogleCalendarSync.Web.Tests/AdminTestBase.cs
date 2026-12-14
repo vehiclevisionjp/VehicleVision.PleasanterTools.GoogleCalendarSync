@@ -38,7 +38,7 @@ public abstract class AdminTestBase : IDisposable
         }
     }
 
-    protected async Task<(WebApplication App, HttpClient Http)> StartAsync(AdminAuthOptions? options = null, bool secureCookie = false, string? token = Token)
+    protected async Task<(WebApplication App, HttpClient Http)> StartAsync(AdminAuthOptions? options = null, bool secureCookie = false, string? token = Token, IEnumerable<string>? extraArgs = null)
     {
         string[] args =
         [
@@ -50,6 +50,7 @@ public abstract class AdminTestBase : IDisposable
             $"--Admin:SecureCookie={secureCookie}",
             .. token is null ? Array.Empty<string>() : [$"--Admin:SetupToken={token}"],
             $"--contentRoot={_dir}",
+            .. extraArgs ?? [],
         ];
         var app = GoogleCalendarSyncApp.Create(args, b =>
         {
