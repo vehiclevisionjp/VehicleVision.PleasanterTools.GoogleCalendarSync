@@ -13,4 +13,9 @@
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Google\VehicleVision.PleasanterTools.GoogleCalendarSync.Google.csproj" />
   </ItemGroup>
 
+  <!-- 管理画面（npm で組み立てた wwwroot/admin）が無いまま公開すると、画面の無い配布物になる -->
+  <Target Name="RequireAdminUi" BeforeTargets="Publish" Condition="!Exists('$(MSBuildProjectDirectory)/wwwroot/admin/index.html')">
+    <Error Text="管理画面が組み立てられていません。Frontend フォルダで npm ci --ignore-scripts と npx vite build を実行してください。" />
+  </Target>
+
 </Project>
