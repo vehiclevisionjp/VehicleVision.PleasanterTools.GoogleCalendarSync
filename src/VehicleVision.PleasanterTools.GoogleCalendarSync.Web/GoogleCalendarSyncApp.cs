@@ -5,6 +5,7 @@ using VehicleVision.PleasanterTools.GoogleCalendarSync.Core;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Data;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Google;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Google.Sync;
+using VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Admin;
 
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web;
 
@@ -37,6 +38,7 @@ public static class GoogleCalendarSyncApp
         var web = WebSettings.From(builder.Configuration);
         builder.Services.AddSingleton(web);
         AddData(builder.Services, web, builder.Environment.ContentRootPath);
+        AddAdmin(builder.Services, builder.Configuration);
         AddSync(builder.Services, web);
         configure?.Invoke(builder);
 
@@ -64,6 +66,25 @@ public static class GoogleCalendarSyncApp
         services.AddSingleton<EventLinkStore>();
         services.AddSingleton<WatchChannelStore>();
         services.AddHostedService(_ => new MigrationService(provider, connectionString));
+    }
+
+    private const string AppId = "GoogleCalendarSync";
+
+    private static void AddAdmin(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new AdminAuthOptions
+        {
+            SetupToken = configuration["Admin:SetupToken"],
+            SecureCookie = configuration.GetValue("Admin:SecureCookie", true),
+        });
+        services.AddSingleton<ISecretCipher>(sp => new SecretCipherAdapter(sp.GetRequiredService<SecretProtector>()));
+        services.AddSingleton(new PasswordHasher());
+        services.AddSingleton(sp => new AdminUserStore(sp.GetRequiredService<IDbConnectionFactory>(), sp.GetRequiredService<ISecretCipher>(), sp.GetRequiredService<TimeProvider>(), AppId));
+        services.AddSingleton(sp => new AdminSessionStore(sp.GetRequiredService<IDbConnectionFactory>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new AuditLogStore(sp.GetRequiredService<IDbConnectionFactory>()));
+        services.AddSingleton(sp => new RateLimitStore(sp.GetRequiredService<IDbConnectionFactory>()));
+        services.AddSingleton<AdminAuthService>();
     }
 
     private static void AddSync(IServiceCollection services, WebSettings web)
@@ -102,6 +123,7 @@ public static class GoogleCalendarSyncApp
     /// <summary>エンドポイントを張る。</summary>
     public static void MapEndpoints(WebApplication app)
     {
+        AdminEndpoints.Map(app);
         app.MapGet("/healthz", () => Results.Text("ok"));
 
         app.MapPost(WatchNotificationHandler.DefaultPath, async (HttpContext context, WatchNotificationHandler handler) =>
