@@ -405,6 +405,18 @@ Assert-Audit ($baselines.triple['LICENSING.md'].Contains('3 層') -and
 
 $licensing = Get-Content -LiteralPath (Join-Path $root 'LICENSING.md') -Raw -Encoding utf8
 $commercial = Get-Content -LiteralPath (Join-Path $root 'LICENSE-COMMERCIAL.md') -Raw -Encoding utf8
+# 以下の試験は、監査の比較ロジックを固定の入力（sni・core が off の節）で確かめるもので、このリポジトリの現状を確かめるものではない。
+# このリポジトリが sni や core を on にしても試験が崩れないよう、メモリ上で off の形へそろえる
+function ConvertTo-LogicTestOff {
+    param([string]$Text, [string[]]$Names)
+    foreach ($name in $Names) {
+        $pattern = "(?s)([ \t]*)<!-- license:begin $name=(?:on|library) -->.*?<!-- license:end $name -->"
+        $Text = [regex]::Replace($Text, $pattern, { param($m) "$($m.Groups[1].Value)<!-- license:begin $name=off -->`n$($m.Groups[1].Value)<!-- license:end $name -->" })
+    }
+    return $Text
+}
+$licensing = ConvertTo-LogicTestOff $licensing @('sni', 'core')
+$commercial = ConvertTo-LogicTestOff $commercial @('sni-scope', 'sni-terms', 'core-terms')
 function Test-LicenseCase {
     param([string]$Path, [string]$Text, [string]$Tier = 'dual', [hashtable]$Replacements = @{})
     return Compare-AuditLicenseFile $Path $baselines[$Tier][$Path] $Text $Replacements $baselines.parts[$Tier] $Tier

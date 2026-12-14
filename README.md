@@ -3,7 +3,7 @@
 **Pleasanter のレコードと Google カレンダーの予定を、ほぼリアルタイムで双方向に同期するアプリ**です。
 Pleasanter 本体は改造せず、標準 Web API だけを使います。C#／.NET 10 で作ります。
 
-**状態: 設計中。** まだ動くものはありません。設計は [アーキテクチャ方針](_documents/アーキテクチャ方針.md)、進行は Issue #23 を参照してください。
+**状態: 開発中(未リリース)。** 同期の仕組み・常駐のホスト・管理画面は動きますが、**実際の Google カレンダー・Pleasanter・メールサーバとの接続での確認はこれからです**(確認の範囲は各文書に書いています)。設計は [アーキテクチャ方針](_documents/アーキテクチャ方針.md)、進行は Issue #23 を参照してください。
 
 ## できること(予定)
 
@@ -18,13 +18,18 @@ Pleasanter 本体は改造せず、標準 Web API だけを使います。C#／.
 
 ## 構成
 
-- `src/VehicleVision.PleasanterTools.GoogleCalendarSync.Core`: Pleasanter API クライアント(NuGet の `VehicleVision.PleasanterTools.DotNetClient`)の組み方
-- `src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli`: 接続確認の CLI
-- `tests/`: 単体テスト
+- `src/…Web`: 常駐のホスト。同期のジョブ・Google の通知の受け口・管理 API・管理画面の配信
+- `src/…Frontend`: 管理画面(Svelte。日本語・英語・中国語・ドイツ語・韓国語・スペイン語・ベトナム語)
+- `src/…Core`・`…Data`・`…Google`: 設定と同期の中心、状態の DB、Google カレンダーとの接続
+- `src/…Cli`: Pleasanter への接続確認の CLI
+- `tests/`: 単体テスト・結合テスト
 
 ## 使い方
 
-接続確認の CLI を動かすには、接続先を環境変数で渡します。
+導入と更新は [導入と更新の運用手順](_documents/導入と更新の運用手順.md) を参照してください(配布物の展開・環境変数・最初の管理者・設定の作り方・失敗の通知・更新とロールバック)。
+Google 側の準備は [サービスアカウントの前提確認](_documents/サービスアカウントの前提確認.md)、`webhook` で外へ公開するときは [外部公開の構成と運用手順](_documents/外部公開の構成と運用手順.md) です。
+
+Pleasanter への接続だけを確かめる CLI は、接続先を環境変数で渡して動かします。
 
 ```bash
 export VVPT_PLEASANTER_BASE_URL=https://pleasanter.example.com
