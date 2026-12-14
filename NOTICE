@@ -54,6 +54,17 @@ https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
 - markdownlint — MIT: https://github.com/DavidAnson/markdownlint/blob/main/LICENSE
 - KaTeX（markdownlint の推移的依存）— MIT: https://github.com/KaTeX/KaTeX/blob/main/LICENSE
 
+状態 DB と暗号（共通部品と DB ドライバ。Issue #26。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
+VehicleVision.PleasanterTools.Core.Data 0.6.0・VehicleVision.PleasanterTools.Core.Security 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。
+PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
+https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
+Dapper 2.1.100（Apache-2.0）、FluentMigrator 8.0.1 とそのランナー（Apache-2.0）、
+Microsoft.Data.Sqlite 11.0.0（MIT）・SQLitePCLRaw 3.0.5（Apache-2.0）・SQLite 3.53.4（パブリックドメイン）、
+Npgsql 11.0.0（PostgreSQL License。寛容）、MySqlConnector 3.0.0（MIT）、Microsoft.Data.SqlClient 8.0.0（MIT）、
+Microsoft.Bcl.Cryptography・Microsoft.Extensions.*・System.* の Microsoft の各パッケージ（MIT）
+例外: Microsoft.Data.SqlClient.SNI.runtime 8.0.0 — Microsoft 独自の許諾（Windows 向けのネイティブのライブラリ。配布物の runtimes/win-* に入る）。
+MIT・BSD・Apache-2.0 ではないため、頒布先に守っていただく条件を LICENSING.md の「例外: Microsoft.Data.SqlClient.SNI.runtime」に書いた。
+
 メール送信（共通部品。失敗の通知。Issue #44。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
 VehicleVision.PleasanterTools.Core.Mail 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
