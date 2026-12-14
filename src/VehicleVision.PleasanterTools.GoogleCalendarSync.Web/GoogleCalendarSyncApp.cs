@@ -124,6 +124,7 @@ public static class GoogleCalendarSyncApp
     public static void MapEndpoints(WebApplication app)
     {
         AdminEndpoints.Map(app);
+        ConfigEndpoints.Map(app);
         app.MapGet("/healthz", () => Results.Text("ok"));
 
         app.MapPost(WatchNotificationHandler.DefaultPath, async (HttpContext context, WatchNotificationHandler handler) =>
