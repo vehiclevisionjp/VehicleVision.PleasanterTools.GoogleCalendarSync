@@ -37,6 +37,12 @@ public enum WatchNotificationOutcome
 /// </remarks>
 public sealed class WatchNotificationHandler(WatchChannelStore channels, ISyncTrigger trigger)
 {
+    /// <summary>
+    /// 通知を受けるパスの既定。<b>外へ公開するのは、このパスの POST だけ</b>
+    /// （リバースプロキシの設定は <c>_documents/外部公開の構成と運用手順.md</c>）。
+    /// </summary>
+    public const string DefaultPath = "/webhooks/google-calendar";
+
     /// <summary>通知を処理する。</summary>
     /// <param name="channelId"><c>X-Goog-Channel-ID</c>。</param>
     /// <param name="token"><c>X-Goog-Channel-Token</c>。</param>
