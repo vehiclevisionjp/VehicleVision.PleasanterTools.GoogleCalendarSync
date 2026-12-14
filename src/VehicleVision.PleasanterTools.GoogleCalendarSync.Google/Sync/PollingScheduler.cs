@@ -28,6 +28,11 @@ public sealed record PollingOptions
     public TimeSpan Tick { get; init; } = TimeSpan.FromSeconds(5);
 }
 
+/// <summary>1 つの設定で実行する、2 つの方向の同期。</summary>
+/// <param name="ToPleasanter">Google → Pleasanter。</param>
+/// <param name="ToGoogle">Pleasanter → Google。</param>
+public sealed record SyncPair(GoogleToPleasanterSync ToPleasanter, PleasanterToGoogleSync ToGoogle);
+
 /// <summary>1 回の実行の結果。</summary>
 /// <param name="ConfigId">設定の ID。</param>
 /// <param name="Status">結果の種類。</param>
@@ -68,19 +73,51 @@ public enum PollingCycleStatus
 /// <see cref="PollingOptions.WindowAdvanceInterval"/> ごと（どちらもこのプロセスの中で数える。再起動後は最初に 1 回行う）。
 /// </para>
 /// </remarks>
-public sealed class PollingScheduler(
-    GoogleToPleasanterSync toPleasanter,
-    PleasanterToGoogleSync toGoogle,
-    SyncStateStore states,
-    ISyncFailureNotifier? notifier = null,
-    PollingOptions? options = null,
-    TimeProvider? time = null,
-    string? owner = null) : ISyncTrigger
+public sealed class PollingScheduler : ISyncTrigger
 {
-    private readonly ISyncFailureNotifier _notifier = notifier ?? new NullSyncFailureNotifier();
-    private readonly PollingOptions _options = options ?? new PollingOptions();
-    private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly string _owner = owner ?? Guid.NewGuid().ToString("N");
+    private readonly Func<SyncSettings, CancellationToken, Task<SyncPair>> _resolve;
+    private readonly SyncStateStore _states;
+    private readonly ISyncFailureNotifier _notifier;
+    private readonly PollingOptions _options;
+    private readonly TimeProvider _time;
+    private readonly string _owner;
+
+    /// <summary>設定ごとに、実行する同期の組を決める形（本番。設定ごとに接続先と認証情報が違う）。</summary>
+    /// <param name="resolve">設定から、その設定の同期の組を返す。</param>
+    /// <param name="states">同期の状態（貸し出しにも使う）。</param>
+    /// <param name="notifier">失敗の通知。省略すると何もしない。</param>
+    /// <param name="options">調整値。</param>
+    /// <param name="time">時計。</param>
+    /// <param name="owner">貸し出しの持ち主。省略するとプロセスごとに一意の値。</param>
+    public PollingScheduler(
+        Func<SyncSettings, CancellationToken, Task<SyncPair>> resolve,
+        SyncStateStore states,
+        ISyncFailureNotifier? notifier = null,
+        PollingOptions? options = null,
+        TimeProvider? time = null,
+        string? owner = null)
+    {
+        _resolve = resolve ?? throw new ArgumentNullException(nameof(resolve));
+        _states = states ?? throw new ArgumentNullException(nameof(states));
+        _notifier = notifier ?? new NullSyncFailureNotifier();
+        _options = options ?? new PollingOptions();
+        _time = time ?? TimeProvider.System;
+        _owner = owner ?? Guid.NewGuid().ToString("N");
+    }
+
+    /// <summary>全設定で同じ同期の組を使う形（接続先が 1 つのときと、試験）。</summary>
+    public PollingScheduler(
+        GoogleToPleasanterSync toPleasanter,
+        PleasanterToGoogleSync toGoogle,
+        SyncStateStore states,
+        ISyncFailureNotifier? notifier = null,
+        PollingOptions? options = null,
+        TimeProvider? time = null,
+        string? owner = null)
+        : this((_, _) => Task.FromResult(new SyncPair(toPleasanter, toGoogle)), states, notifier, options, time, owner)
+    {
+    }
+
     private readonly Dictionary<string, Schedule> _schedules = [];
     private readonly Lock _gate = new();
     private readonly SemaphoreSlim _wake = new(0, int.MaxValue);
@@ -201,7 +238,7 @@ public sealed class PollingScheduler(
         bool acquired;
         try
         {
-            acquired = await states.TryAcquireLeaseAsync(settings.Id, _owner, lease, cancellationToken).ConfigureAwait(false);
+            acquired = await _states.TryAcquireLeaseAsync(settings.Id, _owner, lease, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -222,21 +259,28 @@ public sealed class PollingScheduler(
         try
         {
             var errors = new List<string>();
+            SyncPair? pair = null;
+            await TryAsync(errors, async () => pair = await _resolve(settings, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false);
+            if (pair is null)
+            {
+                return await OnFailureAsync(settings, schedule, interval, string.Join(" / ", errors), cancellationToken).ConfigureAwait(false);
+            }
+
             var advance = schedule.LastWindowAdvance is null || now - schedule.LastWindowAdvance >= _options.WindowAdvanceInterval;
             var fullScan = schedule.LastFullScan is null || now - schedule.LastFullScan >= _options.FullScanInterval;
 
             await TryAsync(errors, async () =>
             {
                 _ = advance && settings.Recurrence.Mode == RecurrenceMode.Expand
-                    ? await toPleasanter.AdvanceWindowAsync(settings, cancellationToken).ConfigureAwait(false)
-                    : await toPleasanter.RunAsync(settings, cancellationToken).ConfigureAwait(false);
+                    ? await pair.ToPleasanter.AdvanceWindowAsync(settings, cancellationToken).ConfigureAwait(false)
+                    : await pair.ToPleasanter.RunAsync(settings, cancellationToken).ConfigureAwait(false);
             }).ConfigureAwait(false);
 
-            await states.RenewLeaseAsync(settings.Id, _owner, lease, cancellationToken).ConfigureAwait(false);
+            await _states.RenewLeaseAsync(settings.Id, _owner, lease, cancellationToken).ConfigureAwait(false);
 
             await TryAsync(errors, async () =>
             {
-                _ = await toGoogle.RunAsync(settings, fullScan, cancellationToken).ConfigureAwait(false);
+                _ = await pair.ToGoogle.RunAsync(settings, fullScan, cancellationToken).ConfigureAwait(false);
             }).ConfigureAwait(false);
 
             if (errors.Count > 0)
@@ -254,7 +298,7 @@ public sealed class PollingScheduler(
         }
         finally
         {
-            await states.ReleaseLeaseAsync(settings.Id, _owner, CancellationToken.None).ConfigureAwait(false);
+            await _states.ReleaseLeaseAsync(settings.Id, _owner, CancellationToken.None).ConfigureAwait(false);
         }
     }
 
