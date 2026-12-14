@@ -21,7 +21,7 @@ Pleasanter 本体は改造せず、標準 Web API だけを使います。C#／.
 - `src/…Web`: 常駐のホスト。同期のジョブ・Google の通知の受け口・管理 API・管理画面の配信
 - `src/…Frontend`: 管理画面(Svelte。日本語・英語・中国語・ドイツ語・韓国語・スペイン語・ベトナム語)
 - `src/…Core`・`…Data`・`…Google`: 設定と同期の中心、状態の DB、Google カレンダーとの接続
-- `src/…Cli`: Pleasanter への接続確認の CLI
+- `src/…Cli`: Pleasanter への接続確認の CLI(dotnet tool としても配布する予定)
 - `tests/`: 単体テスト・結合テスト
 
 ## 使い方
@@ -36,6 +36,20 @@ export VVPT_PLEASANTER_BASE_URL=https://pleasanter.example.com
 export VVPT_PLEASANTER_API_KEY=...
 dotnet run --project src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli -- check
 ```
+
+### NuGet(dotnet tool)で使う
+
+この CLI(`google-calendar-sync`)は、dotnet tool としても配布する予定です(常駐のホストと管理画面は含みません。それらは GitHub Releases の配布 ZIP です)。
+
+> **NuGet へは、まだ公開していません。** 次のコマンドは、公開後に使えるようになる予定の形です(現時点では動きません)。公開されるまでは、上のソースからの実行か、配布 ZIP の `cli/` を使ってください。
+
+```bash
+dotnet tool install --global VehicleVision.PleasanterTools.GoogleCalendarSync
+google-calendar-sync --version
+google-calendar-sync check
+```
+
+.NET 10 のランタイム(SDK)が要ります。更新と削除は [導入と更新の運用手順](_documents/導入と更新の運用手順.md) を参照してください。
 
 開発者向けの説明は [開発ガイド](_documents/開発ガイド.md) と [開発運用](_documents/開発運用.md) を参照してください。
 
