@@ -38,6 +38,11 @@ jobs:
         run: dotnet build --no-restore -c Release
       - name: テストする
         run: dotnet test --no-build -c Release --logger trx --results-directory TestResults
+      - name: 管理画面を組み立てる（配布物の wwwroot/admin になる。検査は frontend ジョブ）
+        working-directory: src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend
+        run: |
+          npm ci --ignore-scripts
+          npx vite build
       - name: 配布物を作成する
         id: package
         shell: pwsh

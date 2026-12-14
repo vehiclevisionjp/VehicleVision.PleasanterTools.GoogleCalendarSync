@@ -4,7 +4,13 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $packageRoot = Join-Path $repoRoot ('artifacts/package-' + [Guid]::NewGuid().ToString('N'))
 $appDirectory = Join-Path $packageRoot 'app'
-$project = Join-Path $repoRoot 'src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli.csproj'
+$project = Join-Path $repoRoot 'src/VehicleVision.PleasanterTools.GoogleCalendarSync.Web/VehicleVision.PleasanterTools.GoogleCalendarSync.Web.csproj'
+$cliProject = Join-Path $repoRoot 'src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli.csproj'
+$adminUi = Join-Path $repoRoot 'src/VehicleVision.PleasanterTools.GoogleCalendarSync.Web/wwwroot/admin/index.html'
+# 管理画面は npm で組み立てた成果物（Git へは入れない）。無いまま配ると、画面の無い配布物になる
+if (-not (Test-Path -LiteralPath $adminUi)) {
+    throw '管理画面が組み立てられていません。src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend で npm ci --ignore-scripts と npx vite build を実行してください。'
+}
 $versionArguments = @()
 [xml]$props = Get-Content -LiteralPath (Join-Path $repoRoot 'Directory.Build.props') -Raw
 $zipVersion = if ($Version) { $Version } else { $props.SelectSingleNode('//VersionPrefix').InnerText.Trim() }
@@ -12,6 +18,10 @@ $zipName = "VehicleVision.PleasanterTools.GoogleCalendarSync-$zipVersion-portabl
 if ($Version) { $versionArguments = @("-p:Version=$Version") }
 dotnet publish $project -c Release --no-restore --no-self-contained -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -o $appDirectory @versionArguments
 if ($LASTEXITCODE -ne 0) { throw '配布物の生成に失敗しました。' }
+# 接続確認の CLI（Pleasanter への接続だけを確かめる）。常駐のホストとは別のフォルダへ置く
+dotnet publish $cliProject -c Release --no-restore --no-self-contained -p:UseAppHost=false -p:DebugType=None -p:DebugSymbols=false -o (Join-Path $appDirectory 'cli') @versionArguments
+if ($LASTEXITCODE -ne 0) { throw '接続確認の CLI の生成に失敗しました。' }
+if (-not (Test-Path -LiteralPath (Join-Path $appDirectory 'wwwroot/admin/index.html'))) { throw '配布物に管理画面（wwwroot/admin）が含まれていません。' }
 foreach ($file in @('LICENSE', 'LICENSING.md', 'LICENSE-COMMERCIAL.md', 'NOTICE', 'README.md')) {
     Copy-Item -LiteralPath (Join-Path $repoRoot $file) -Destination $appDirectory
 }
