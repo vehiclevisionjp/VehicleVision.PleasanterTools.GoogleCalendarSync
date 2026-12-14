@@ -38,6 +38,7 @@ public static class GoogleCalendarSyncApp
         }
 
         var web = WebSettings.From(builder.Configuration);
+        var proxy = ProxySettings.From(builder.Configuration);
         builder.Services.AddSingleton(web);
         AddData(builder.Services, web, builder.Environment.ContentRootPath);
         AddAdmin(builder.Services, builder.Configuration);
@@ -45,6 +46,8 @@ public static class GoogleCalendarSyncApp
         configure?.Invoke(builder);
 
         var app = builder.Build();
+        // 転送ヘッダーは、他のどの処理よりも先に（接続元 IP を使う前に）解決する。信頼するプロキシを指定したときだけ
+        proxy.Apply(app);
         app.UseAdminSecurityHeaders();
         MapEndpoints(app);
         return app;
