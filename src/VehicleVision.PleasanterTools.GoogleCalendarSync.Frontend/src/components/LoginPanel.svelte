@@ -1,8 +1,9 @@
 <script lang="ts">
   import { api } from '../lib/api';
   import { errorText } from '../lib/errors';
+  import type { MessageKey } from '../lib/i18n/messages';
   import { t } from '../lib/i18n/state.svelte';
-  import type { LoginResponse, Me } from '../lib/types';
+  import type { LoginResponse, Me, SsoOption } from '../lib/types';
   import LanguageSelect from './LanguageSelect.svelte';
   import Notice from './Notice.svelte';
   import TotpEnroll from './TotpEnroll.svelte';
@@ -10,8 +11,9 @@
   let {
     notice = '',
     initialStep = 'password',
+    sso = null,
     onsignedin,
-  }: { notice?: string; initialStep?: 'password' | 'totp' | 'enroll'; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
+  }: { notice?: string; sso?: SsoOption | null; initialStep?: 'password' | 'totp' | 'enroll'; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
 
   let loginId = $state('');
   let password = $state('');
@@ -60,6 +62,64 @@
     code = '';
     error = '';
   }
+
+  // ---- Pleasanter でログイン ----
+  const SSO_ERRORS: Record<string, MessageKey> = {
+    'not-allowed': 'ssoNotAllowed',
+    'unknown-user': 'ssoUnknownUser',
+    disabled: 'ssoDisabled',
+    locked: 'ssoLocked',
+    'upstream-error': 'ssoUpstream',
+    'setup-required': 'ssoSetupRequired',
+  };
+  let ssoWaiting = $state(false);
+  let ssoTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function stopSso(): void {
+    ssoWaiting = false;
+    clearTimeout(ssoTimer);
+  }
+
+  /** Pleasanter にログイン済みかを確かめる。未ログインなら、Pleasanter のログイン画面を別窓で開き、済むまで繰り返し確かめる。 */
+  async function checkSso(openWindow: boolean): Promise<void> {
+    const result = await api.pleasanterSsoCheck();
+    if (!result.ok) {
+      stopSso();
+      const key = result.code ? SSO_ERRORS[result.code] : undefined;
+      error = key ? t(key) : errorText(result);
+      return;
+    }
+
+    if (result.value.status === 'unauthenticated') {
+      if (openWindow && sso) {
+        window.open(sso.loginUrl, '_blank', 'noopener');
+      }
+
+      ssoTimer = setTimeout(() => void checkSso(false), 2000);
+      return;
+    }
+
+    stopSso();
+    if (result.value.next === 'done') {
+      const me = await api.me();
+      if (me.ok) {
+        onsignedin(me.value, null);
+      }
+
+      return;
+    }
+
+    step = result.value.next;
+    code = '';
+  }
+
+  function startSso(): void {
+    error = '';
+    ssoWaiting = true;
+    void checkSso(true);
+  }
+
+  $effect(() => stopSso);
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -127,6 +187,15 @@
       </div>
       <button class="btn primary" type="submit" disabled={busy}>{t('loginSubmit')}</button>
     </form>
+    {#if sso}
+      <hr />
+      {#if ssoWaiting}
+        <p class="hint">{t('ssoWaiting')}</p>
+        <button type="button" class="btn" onclick={stopSso}>{t('cancel')}</button>
+      {:else}
+        <button type="button" class="btn" onclick={startSso}>{sso.buttonLabel || t('ssoButton')}</button>
+      {/if}
+    {/if}
     {/if}
   </div>
 </div>

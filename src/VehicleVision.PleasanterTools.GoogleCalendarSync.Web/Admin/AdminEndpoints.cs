@@ -1,3 +1,4 @@
+using VehicleVision.PleasanterTools.Core.Web;
 using VehicleVision.PleasanterTools.Core.Data;
 
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Admin;
@@ -54,8 +55,13 @@ public static class AdminEndpoints
     public static void Map(WebApplication app)
     {
         var auth = app.MapGroup("/api/auth");
-        auth.MapGet("/status", async (AdminAuthService service, AdminAuthOptions options, CancellationToken ct) =>
-            Results.Json(new { needsSetup = await service.NeedsSetupAsync(ct), twoFactor = options.TwoFactor.ToString() }));
+        auth.MapGet("/status", async (AdminAuthService service, AdminAuthOptions options, PleasanterSsoOptions sso, CancellationToken ct) =>
+            Results.Json(new
+            {
+                needsSetup = await service.NeedsSetupAsync(ct),
+                twoFactor = options.TwoFactor.ToString(),
+                pleasanterSso = sso.Enabled ? new { enabled = true, loginUrl = sso.LoginUrl, buttonLabel = sso.ButtonLabel } : null,
+            }));
         auth.MapPost("/setup", SetupAsync);
         auth.MapPost("/login", LoginAsync);
         auth.MapPost("/login/totp", (CodeRequest request, HttpContext context, AdminAuthService service, AdminAuthOptions options) =>
@@ -121,6 +127,15 @@ public static class AdminEndpoints
                 return Results.Json(new { error = "この操作の権限がありません。" }, statusCode: StatusCodes.Status403Forbidden);
             }
 
+            // Pleasanter のログインで入ったセッションは、一定間隔で Pleasanter に確かめ直す（外れていたら、ここからも落とす）
+            switch (await context.RequestServices.GetRequiredService<PleasanterSsoSessionRevalidator>().RevalidateAsync(context, sessionId!, context.RequestAborted).ConfigureAwait(false))
+            {
+                case PleasanterSsoRevalidation.Rejected:
+                    return Results.Json(new { error = "ログインしてください。" }, statusCode: StatusCodes.Status401Unauthorized);
+                case PleasanterSsoRevalidation.UpstreamError:
+                    return Results.Json(new { error = "Pleasanter に確かめられませんでした。しばらくしてからやり直してください。" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
+
             context.Items[UserKey] = user;
             context.Items[SessionKey] = sessionId;
             return await next(invocation).ConfigureAwait(false);
@@ -149,6 +164,35 @@ public static class AdminEndpoints
     {
         var result = await verify(context.Request.Cookies[CookieName], ClientIp(context), context.Request.Headers.UserAgent.ToString()).ConfigureAwait(false);
         return LoginResponse(context, options, result);
+    }
+
+    /// <summary>外部ログインの結果を、Cookie に反映する。次の段階（done / totp / enroll）を返す。</summary>
+    public static string ApplySignIn(HttpContext context, AdminAuthOptions options, LoginResult result)
+    {
+        switch (result.Status)
+        {
+            case LoginStatus.TotpRequired:
+                SetCookie(context, options, result.SessionId!, options.PendingLifetime);
+                return "totp";
+            case LoginStatus.EnrollRequired:
+                SetCookie(context, options, result.SessionId!, options.PendingLifetime);
+                return "enroll";
+            default:
+                SetCookie(context, options, result.SessionId!, options.SessionLifetime);
+                return "done";
+        }
+    }
+
+    /// <summary>ログインし直したら、前の Cookie のセッション（通常・途中・登録し直し）は使えなくする。</summary>
+    public static async Task DiscardPreviousSessionsAsync(HttpContext context, AdminSessionStore sessions, CancellationToken cancellationToken)
+    {
+        foreach (var name in new[] { CookieName, ReenrollCookieName })
+        {
+            if (context.Request.Cookies.TryGetValue(name, out var existing) && !string.IsNullOrEmpty(existing) && existing.Length <= 256)
+            {
+                await sessions.DeleteAsync(existing, cancellationToken).ConfigureAwait(false);
+            }
+        }
     }
 
     private static IResult LoginResponse(HttpContext context, AdminAuthOptions options, LoginResult result)

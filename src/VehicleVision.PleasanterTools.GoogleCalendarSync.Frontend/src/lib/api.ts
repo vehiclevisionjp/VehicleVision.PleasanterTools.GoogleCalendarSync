@@ -1,11 +1,11 @@
 import { language } from './i18n/state.svelte';
-import type { AdminUser, AuditEntry, ConfigView, Invitation, LoginResponse, Me, Role, SyncSettings, TwoFactorPolicy } from './types';
+import type { AdminUser, AuditEntry, ConfigView, Invitation, LoginResponse, Me, Role, SsoCheckResponse, StatusResponse, SyncSettings } from './types';
 
 /**
  * 呼び出しの結果。**例外を投げずに返す**（画面は「通った / 通らなかった」と理由を出し分ける）。
  * サーバの `error`（日本語）は、400・409 の検証メッセージだけ画面へ出す。
  */
-export type Result<T> = { ok: true; value: T } | { ok: false; status: number; message: string };
+export type Result<T> = { ok: true; value: T } | { ok: false; status: number; message: string; code?: string };
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<Result<T>> {
   let response: Response;
@@ -36,8 +36,13 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<Re
     return { ok: true, value: json as T };
   }
 
-  const errorBody = json as { error?: unknown } | null;
-  return { ok: false, status: response.status, message: typeof errorBody?.error === 'string' ? errorBody.error : '' };
+  const errorBody = json as { error?: unknown; code?: unknown } | null;
+  return {
+    ok: false,
+    status: response.status,
+    message: typeof errorBody?.error === 'string' ? errorBody.error : '',
+    code: typeof errorBody?.code === 'string' ? errorBody.code : undefined,
+  };
 }
 
 const get = <T>(path: string) => call<T>('GET', path);
@@ -49,7 +54,8 @@ const enc = encodeURIComponent;
 
 export const api = {
   // ---- 認証 ----
-  status: () => get<{ needsSetup: boolean; twoFactor: TwoFactorPolicy }>('/auth/status'),
+  status: () => get<StatusResponse>('/auth/status'),
+  pleasanterSsoCheck: () => post<SsoCheckResponse>('/auth/pleasanter-sso/check'),
   setup: (setupToken: string, loginId: string, password: string) => post<void>('/auth/setup', { setupToken, loginId, password }),
   login: (loginId: string, password: string) => post<LoginResponse>('/auth/login', { loginId, password }),
   loginTotp: (code: string) => post<LoginResponse>('/auth/login/totp', { code }),

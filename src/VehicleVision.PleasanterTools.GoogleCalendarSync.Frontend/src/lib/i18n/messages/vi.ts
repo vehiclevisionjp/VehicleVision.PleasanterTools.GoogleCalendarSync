@@ -207,4 +207,12 @@ export const vi: Record<MessageKey, string> = {
   enrollRequiredHint: 'Bảng quản trị này bắt buộc xác thực hai yếu tố. Hãy quét mã QR bằng ứng dụng xác thực và nhập mã 6 chữ số để hoàn tất.',
   passwordRejected: 'Mật khẩu không đúng.',
   inviteDone: 'Đã đặt mật khẩu.',
+  ssoButton: 'Đăng nhập bằng Pleasanter',
+  ssoWaiting: 'Đang chờ bạn đăng nhập Pleasanter. Hãy đăng nhập ở cửa sổ vừa mở.',
+  ssoNotAllowed: 'Tài khoản Pleasanter này không thuộc phòng ban hoặc nhóm được phép.',
+  ssoUnknownUser: 'Tài khoản này chưa được đăng ký làm quản trị viên. Hãy nhờ quản trị viên mời bạn.',
+  ssoDisabled: 'Tài khoản này đã bị vô hiệu hóa.',
+  ssoLocked: 'Tạm thời không thể đăng nhập. Hãy thử lại sau.',
+  ssoUpstream: 'Không thể kết nối Pleasanter. Hãy thử lại sau.',
+  ssoSetupRequired: 'Hãy tạo quản trị viên đầu tiên bằng mật khẩu.',
 };

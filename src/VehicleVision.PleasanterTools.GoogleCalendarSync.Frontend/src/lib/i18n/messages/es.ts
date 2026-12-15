@@ -207,4 +207,12 @@ export const es: Record<MessageKey, string> = {
   enrollRequiredHint: 'Esta consola de administración exige la autenticación en dos pasos. Escanee el código QR con una aplicación de autenticación e introduzca el código de 6 dígitos.',
   passwordRejected: 'La contraseña no es correcta.',
   inviteDone: 'Se estableció su contraseña.',
+  ssoButton: 'Iniciar sesión con Pleasanter',
+  ssoWaiting: 'Esperando el inicio de sesión en Pleasanter. Inicie sesión en la ventana abierta.',
+  ssoNotAllowed: 'Esta cuenta de Pleasanter no pertenece a un departamento o grupo permitido.',
+  ssoUnknownUser: 'Esta cuenta no está registrada como administrador. Pida a un administrador que le invite.',
+  ssoDisabled: 'Esta cuenta está desactivada.',
+  ssoLocked: 'El inicio de sesión no está disponible temporalmente. Inténtelo más tarde.',
+  ssoUpstream: 'No se pudo contactar con Pleasanter. Inténtelo más tarde.',
+  ssoSetupRequired: 'Cree el primer administrador con una contraseña.',
 };

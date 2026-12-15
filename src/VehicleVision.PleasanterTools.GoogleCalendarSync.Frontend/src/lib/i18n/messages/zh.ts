@@ -207,4 +207,12 @@ export const zh: Record<MessageKey, string> = {
   enrollRequiredHint: '此管理画面必须使用两步验证。请用验证器应用扫描二维码，并输入显示的 6 位验证码以完成注册。',
   passwordRejected: '密码错误。',
   inviteDone: '密码已设置。',
+  ssoButton: '使用 Pleasanter 登录',
+  ssoWaiting: '正在等待您登录 Pleasanter。请在打开的窗口中登录。',
+  ssoNotAllowed: '此 Pleasanter 账号不属于允许的部门或组。',
+  ssoUnknownUser: '此账号未注册为管理员。请联系管理员发送邀请。',
+  ssoDisabled: '此账号已被禁用。',
+  ssoLocked: '暂时无法登录。请稍后再试。',
+  ssoUpstream: '无法连接 Pleasanter。请稍后再试。',
+  ssoSetupRequired: '请使用密码创建第一位管理员。',
 };
