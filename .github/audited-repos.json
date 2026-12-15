@@ -140,9 +140,9 @@
     },
     {
       "name": "VehicleVision.PleasanterTools.GoogleCalendarSync",
-      "visibility": "internal",
-      "includeCodeQL": false,
-      "extraChecks": [],
+      "visibility": "public",
+      "includeCodeQL": true,
+      "extraChecks": ["frontend"],
       "notApplicableFiles": {}
     }
   ]
