@@ -111,9 +111,8 @@ try {
   await page.getByRole('button', { name: '管理者', exact: true }).click();
   await page.getByRole('button', { name: '管理者を追加' }).click();
   await page.getByLabel('ログイン ID').fill('viewer1');
-  await page.getByLabel('パスワード', { exact: true }).fill(`Pw-${randomBytes(9).toString('hex')}`);
-  await page.getByRole('button', { name: '作成', exact: true }).click();
-  await page.getByRole('cell', { name: 'viewer1' }).waitFor();
+  await page.getByRole('button', { name: '招待を出す', exact: true }).click();
+  await page.getByRole('cell', { name: /viewer1/ }).waitFor();
   await shot('07-管理者');
 
   await page.getByRole('button', { name: '監査ログ' }).click();

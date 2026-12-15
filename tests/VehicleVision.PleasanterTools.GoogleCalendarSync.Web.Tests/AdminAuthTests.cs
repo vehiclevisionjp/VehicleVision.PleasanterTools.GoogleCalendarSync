@@ -91,7 +91,10 @@ public sealed class AdminAuthTests : AdminTestBase
             Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(http, "/api/auth/login", new { loginId = "admin", password = "wrong password value" })).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(http, "/api/auth/login", new { loginId = "admin", password = AdminPassword })).StatusCode);
+        // 上限に達した失敗は 401（理由を区別しない）。その次の試行から、正しいパスワードでも 423
+        var locked = await PostAsync(http, "/api/auth/login", new { loginId = "admin", password = AdminPassword });
+        Assert.Equal(HttpStatusCode.Locked, locked.StatusCode);
+        Assert.Null(CookieOf(locked));
     }
 
     [Fact]
@@ -116,16 +119,20 @@ public sealed class AdminAuthTests : AdminTestBase
         var (_, http) = await StartAsync();
         var admin = await SetupAndLoginAsync(http);
 
-        var created = await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", password = "another long password", role = "Viewer" }, admin);
+        // 追加は招待（パスワードは受け取らない）。受け取るまで、パスワードでは入れない
+        var created = await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", password = "ignored password value", role = "Viewer" }, admin);
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/admin/users", new { loginId = "x1", password = "another long password", role = "Root" }, admin)).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", password = "another long password", role = "Viewer" }, admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(http, "/api/auth/login", new { loginId = "viewer1", password = "ignored password value" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/admin/users", new { loginId = "x1", role = "Root" }, admin)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", role = "Viewer" }, admin)).StatusCode);
 
+        var token = (await JsonOf(created)).GetProperty("invitation").GetProperty("token").GetString();
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(http, "/api/auth/invitations/accept", new { token, password = "another long password" })).StatusCode);
         var viewer = await LoginAsync(http, "viewer1", "another long password");
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(http, "/api/auth/me", viewer)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync(http, "/api/admin/users", viewer)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await GetAsync(http, "/api/admin/audit-logs", viewer)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(http, "/api/admin/users", new { loginId = "viewer2", password = "another long password", role = "Viewer" }, viewer)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(http, "/api/admin/users", new { loginId = "viewer2", role = "Viewer" }, viewer)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(http, "/api/admin/users", admin)).StatusCode);
 
         // 権限不足は、監査ログに残る
@@ -151,7 +158,7 @@ public sealed class AdminAuthTests : AdminTestBase
     {
         var (_, http) = await StartAsync();
         var admin = await SetupAndLoginAsync(http);
-        var created = await JsonOf(await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", password = "another long password", role = "Viewer" }, admin));
+        var created = await CreateUserAsync(http, admin, "viewer1", "another long password", "Viewer");
         var viewer = await LoginAsync(http, "viewer1", "another long password");
 
         Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(http, $"/api/admin/users/{created.GetProperty("id").GetGuid()}/disabled", new { disabled = true }, admin)).StatusCode);
@@ -186,7 +193,9 @@ public sealed class AdminAuthTests : AdminTestBase
         await PostAsync(http, "/api/auth/login", new { loginId = "admin", password = typed });
         await PostAsync(http, "/api/auth/login", new { loginId = typed, password = typed });
         await PostAsync(http, "/api/auth/setup", new { setupToken = "wrong-token-ABC", loginId = "x", password = typed });
-        await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", password = "another long password", role = "Viewer" }, admin);
+        var invited = await JsonOf(await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", role = "Viewer" }, admin));
+        var inviteToken = invited.GetProperty("invitation").GetProperty("token").GetString()!;
+        await PostAsync(http, "/api/auth/invitations/accept", new { token = inviteToken, password = "another long password" });
 
         var response = await GetAsync(http, "/api/admin/audit-logs?limit=500", admin);
         var text = await response.Content.ReadAsStringAsync();
@@ -194,9 +203,10 @@ public sealed class AdminAuthTests : AdminTestBase
         var actions = entries.EnumerateArray().Select(e => e.GetProperty("action").GetString()).ToList();
         Assert.Contains("setup", actions);
         Assert.Contains("login", actions);
-        Assert.Contains("user.create", actions);
+        Assert.Contains("user.invite", actions);
+        Assert.Contains("invitation.accept", actions);
 
-        foreach (var secret in new[] { typed, AdminPassword, "another long password", Token, "wrong-token-ABC", admin.Split('=')[1], "pbkdf2" })
+        foreach (var secret in new[] { typed, AdminPassword, "another long password", inviteToken, Token, "wrong-token-ABC", admin.Split('=')[1], "pbkdf2" })
         {
             Assert.DoesNotContain(secret, text, StringComparison.Ordinal);
         }

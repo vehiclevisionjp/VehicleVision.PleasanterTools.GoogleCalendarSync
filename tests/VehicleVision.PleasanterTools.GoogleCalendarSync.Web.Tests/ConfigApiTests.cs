@@ -137,7 +137,7 @@ public sealed class ConfigApiTests : AdminTestBase
     {
         var (http, admin) = await ReadyAsync();
         await PostAsync(http, "/api/admin/configs", new { settings = Settings() }, admin);
-        await PostAsync(http, "/api/admin/users", new { loginId = "viewer1", password = ViewerPassword, role = "Viewer" }, admin);
+        await CreateUserAsync(http, admin, "viewer1", ViewerPassword, "Viewer");
         var viewer = await LoginAsync(http, "viewer1", ViewerPassword);
 
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(http, "/api/admin/configs", viewer)).StatusCode);
