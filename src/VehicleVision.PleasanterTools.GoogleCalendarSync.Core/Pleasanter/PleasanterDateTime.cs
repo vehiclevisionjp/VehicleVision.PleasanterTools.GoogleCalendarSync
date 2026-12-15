@@ -10,7 +10,7 @@ namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Core.Pleasanter;
 /// <para>
 /// <b>Pleasanter は日時を、API キー利用者の <c>TimeZone</c> の壁時計で返し、受け取る。</b>
 /// <c>2026-12-01T10:00:00Z</c> のように <c>Z</c> や時差が付いていても、それは飾りで、<b>無視して壁時計として読む</b>
-/// （Pleasanter 1.5.8.1 実機、2026-10-12 確認。ClaudeMemory の CalendarFeed / Questionnaire のメモ）。
+/// （Pleasanter 1.5.8.1 実機、2026-10-12 確認。他のツール CalendarFeed・Questionnaire での実機確認の記録）。
 /// </para>
 /// <para>
 /// 未設定の日付列は <c>1899-12-30T00:00:00</c> で返る。これは「未入力」として <see langword="null"/> にする。
