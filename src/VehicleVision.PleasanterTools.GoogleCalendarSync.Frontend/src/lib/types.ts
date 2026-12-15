@@ -10,6 +10,8 @@ export type Me = {
   lastLoginAt: string | null;
   createdAt: string;
   totpEnabled: boolean;
+  /** SAML で入ったセッションか(ログアウトで IdP へも頼むため)。 */
+  viaSaml?: boolean;
 };
 
 /** ログインの応答。2 要素認証が要るときは、コードの確認の段階へ進む。 */
@@ -19,7 +21,16 @@ export type TwoFactorPolicy = 'Required' | 'Optional' | 'Disabled';
 
 export type SsoOption = { enabled: true; loginUrl: string; buttonLabel: string };
 
-export type StatusResponse = { needsSetup: boolean; twoFactor: TwoFactorPolicy; pleasanterSso: SsoOption | null };
+export type SamlOption = { enabled: true; buttonLabel: string; logout: boolean };
+
+export type StatusResponse = {
+  needsSetup: boolean;
+  twoFactor: TwoFactorPolicy;
+  pleasanterSso: SsoOption | null;
+  saml: SamlOption | null;
+  /** 外部ログイン(SAML)のあと、2 要素の途中で戻ってきたときの続き。 */
+  pendingStep: 'totp' | 'enroll' | null;
+};
 
 export type SsoCheckResponse = { status: 'unauthenticated' } | { status: 'signedIn'; next: 'done' | 'totp' | 'enroll' };
 

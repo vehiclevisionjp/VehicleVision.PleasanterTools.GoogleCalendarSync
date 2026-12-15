@@ -215,4 +215,7 @@ export const zh: Record<MessageKey, string> = {
   ssoLocked: '暂时无法登录。请稍后再试。',
   ssoUpstream: '无法连接 Pleasanter。请稍后再试。',
   ssoSetupRequired: '请使用密码创建第一位管理员。',
+  samlButton: '使用 SAML 登录',
+  samlInvalid: '无法接受 SAML 登录。请重试,如果仍然失败请联系管理员。',
+  samlRateLimited: '尝试次数过多。请稍后再试。',
 };

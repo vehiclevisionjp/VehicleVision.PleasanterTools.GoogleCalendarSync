@@ -215,4 +215,7 @@ export const es: Record<MessageKey, string> = {
   ssoLocked: 'El inicio de sesión no está disponible temporalmente. Inténtelo más tarde.',
   ssoUpstream: 'No se pudo contactar con Pleasanter. Inténtelo más tarde.',
   ssoSetupRequired: 'Cree el primer administrador con una contraseña.',
+  samlButton: 'Iniciar sesión con SAML',
+  samlInvalid: 'No se pudo aceptar el inicio de sesión SAML. Inténtelo de nuevo y, si continúa, contacte con un administrador.',
+  samlRateLimited: 'Demasiados intentos. Inténtelo más tarde.',
 };

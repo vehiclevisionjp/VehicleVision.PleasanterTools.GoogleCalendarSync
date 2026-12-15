@@ -3,7 +3,7 @@
   import { errorText } from '../lib/errors';
   import type { MessageKey } from '../lib/i18n/messages';
   import { t } from '../lib/i18n/state.svelte';
-  import type { LoginResponse, Me, SsoOption } from '../lib/types';
+  import type { LoginResponse, Me, SamlOption, SsoOption } from '../lib/types';
   import LanguageSelect from './LanguageSelect.svelte';
   import Notice from './Notice.svelte';
   import TotpEnroll from './TotpEnroll.svelte';
@@ -12,13 +12,16 @@
     notice = '',
     initialStep = 'password',
     sso = null,
+    saml = null,
+    initialError = '',
     onsignedin,
-  }: { notice?: string; sso?: SsoOption | null; initialStep?: 'password' | 'totp' | 'enroll'; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
+  }: { notice?: string; sso?: SsoOption | null; saml?: SamlOption | null; initialError?: string; initialStep?: 'password' | 'totp' | 'enroll'; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
 
   let loginId = $state('');
   let password = $state('');
   let busy = $state(false);
-  let error = $state('');
+  // svelte-ignore state_referenced_locally
+  let error = $state(initialError);
   // 2 要素認証の段階（パスワードは通っている）
   // 開いたときの段階だけを使う（招待の受け取りの直後は、2 要素の続きから始める）
   // svelte-ignore state_referenced_locally
@@ -187,6 +190,10 @@
       </div>
       <button class="btn primary" type="submit" disabled={busy}>{t('loginSubmit')}</button>
     </form>
+    {#if saml}
+      <hr />
+      <a class="btn" href="/api/auth/saml/login">{saml.buttonLabel || t('samlButton')}</a>
+    {/if}
     {#if sso}
       <hr />
       {#if ssoWaiting}

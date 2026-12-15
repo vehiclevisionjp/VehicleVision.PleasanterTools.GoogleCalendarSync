@@ -226,6 +226,9 @@ export const ja = {
   ssoLocked: 'ログインが一時的にできません。しばらくしてからやり直してください。',
   ssoUpstream: 'Pleasanter に確かめられませんでした。しばらくしてからやり直してください。',
   ssoSetupRequired: '最初の管理者は、パスワードで作成してください。',
+  samlButton: 'SAML でログイン',
+  samlInvalid: 'SAML でのログインを受け付けられませんでした。もう一度やり直してください。続く場合は管理者に連絡してください。',
+  samlRateLimited: '試行が多すぎます。しばらくしてからやり直してください。',
 } as const;
 
 export type MessageKey = keyof typeof ja;

@@ -2,7 +2,7 @@
   import { api } from './lib/api';
   import { resolveLanguage, t } from './lib/i18n/state.svelte';
   import type { MessageKey } from './lib/i18n/messages';
-  import type { LoginResponse, Me, SsoOption } from './lib/types';
+  import type { LoginResponse, Me, SamlOption, SsoOption } from './lib/types';
   import AccountPanel from './components/AccountPanel.svelte';
   import AuditLogList from './components/AuditLogList.svelte';
   import ConfigList from './components/ConfigList.svelte';
@@ -23,6 +23,17 @@
   let tab = $state<Tab>('configs');
   let notice = $state('');
   let sso = $state<SsoOption | null>(null);
+  let saml = $state<SamlOption | null>(null);
+  let loginError = $state('');
+
+  const SAML_ERRORS: Record<string, MessageKey> = {
+    invalid: 'samlInvalid',
+    'unknown-user': 'ssoUnknownUser',
+    disabled: 'ssoDisabled',
+    locked: 'ssoLocked',
+    'setup-required': 'ssoSetupRequired',
+    'rate-limited': 'samlRateLimited',
+  };
   /** 招待の URL（?invite=…）のトークン。受け取るまで保持し、受け取ったらアドレスバーから消す。 */
   let inviteToken = $state('');
   /** 招待の受け取り後、2 要素の続きから始める（登録済み: totp、必須で未登録: enroll）。 */
@@ -68,8 +79,23 @@
       return;
     }
 
+    // 外部ログイン(SAML)の失敗は ?samlError= で戻ってくる。履歴に残さず、文言にして見せる
+    const samlError = new URLSearchParams(location.search).get('samlError');
+    if (samlError) {
+      history.replaceState(null, '', location.pathname);
+      const key = SAML_ERRORS[samlError];
+      loginError = key ? t(key) : t('samlInvalid');
+    }
+
     const status = await api.status();
     sso = status.ok ? status.value.pleasanterSso : null;
+    saml = status.ok ? status.value.saml : null;
+    if (status.ok && status.value.pendingStep) {
+      // SAML で戻ってきた、2 要素の途中
+      loginStep = status.value.pendingStep;
+      phase = 'login';
+      return;
+    }
     if (status.ok && status.value.needsSetup) {
       phase = 'setup';
       return;
@@ -103,6 +129,12 @@
   }
 
   async function signOut(): Promise<void> {
+    if (me?.viaSaml && saml?.logout) {
+      // こちらのセッションを捨て、IdP へ単一ログアウトを頼む(IdP から画面へ戻る)
+      location.href = '/api/auth/saml/logout';
+      return;
+    }
+
     await api.logout();
     me = null;
     notice = '';
@@ -141,7 +173,7 @@
     }}
   />
 {:else if phase === 'login'}
-  <LoginPanel {notice} {sso} initialStep={loginStep} onsignedin={(value, left) => ((loginStep = 'password'), enter(value, left))} />
+  <LoginPanel {notice} {sso} {saml} initialError={loginError} initialStep={loginStep} onsignedin={(value, left) => ((loginStep = 'password'), enter(value, left))} />
 {:else if me}
   <a class="skip-link" href="#main-content" onclick={skipToContent}>{t('skipToContent')}</a>
   <header class="shell-header">

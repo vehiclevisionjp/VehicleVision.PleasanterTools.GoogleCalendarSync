@@ -215,4 +215,7 @@ export const vi: Record<MessageKey, string> = {
   ssoLocked: 'Tạm thời không thể đăng nhập. Hãy thử lại sau.',
   ssoUpstream: 'Không thể kết nối Pleasanter. Hãy thử lại sau.',
   ssoSetupRequired: 'Hãy tạo quản trị viên đầu tiên bằng mật khẩu.',
+  samlButton: 'Đăng nhập bằng SAML',
+  samlInvalid: 'Không thể chấp nhận đăng nhập SAML. Hãy thử lại, nếu vẫn lỗi hãy liên hệ quản trị viên.',
+  samlRateLimited: 'Quá nhiều lần thử. Hãy thử lại sau.',
 };
