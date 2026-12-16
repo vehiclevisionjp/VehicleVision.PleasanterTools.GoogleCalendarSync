@@ -224,4 +224,7 @@ export const en: Record<MessageKey, string> = {
   ssoLocked: 'Sign-in is temporarily unavailable. Try again later.',
   ssoUpstream: 'Pleasanter could not be reached. Try again later.',
   ssoSetupRequired: 'Create the first administrator with a password.',
+  samlButton: 'Sign in with SAML',
+  samlInvalid: 'The SAML sign-in could not be accepted. Try again, and contact an administrator if it continues.',
+  samlRateLimited: 'Too many attempts. Try again later.',
 };

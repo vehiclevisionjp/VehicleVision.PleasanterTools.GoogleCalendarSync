@@ -40,7 +40,7 @@ public static class AdminEndpoints
     public sealed record SetDisabledRequest(bool Disabled);
 
     /// <summary>外へ返す利用者の形（パスワードのハッシュなどは含めない）。</summary>
-    public sealed record UserView(Guid Id, string LoginId, string Role, bool IsDisabled, DateTimeOffset? LastLoginAt, DateTimeOffset CreatedAt, bool TotpEnabled, bool InvitationPending = false);
+    public sealed record UserView(Guid Id, string LoginId, string Role, bool IsDisabled, DateTimeOffset? LastLoginAt, DateTimeOffset CreatedAt, bool TotpEnabled, bool InvitationPending = false, bool ViaSaml = false);
 
     /// <summary>2 要素の確認のコードの要求(TOTP のコード、または復旧コード)。</summary>
     public sealed record CodeRequest(string? Code);
@@ -55,12 +55,15 @@ public static class AdminEndpoints
     public static void Map(WebApplication app)
     {
         var auth = app.MapGroup("/api/auth");
-        auth.MapGet("/status", async (AdminAuthService service, AdminAuthOptions options, PleasanterSsoOptions sso, CancellationToken ct) =>
+        auth.MapGet("/status", async (HttpContext context, AdminAuthService service, AdminAuthOptions options, PleasanterSsoOptions sso, SamlOptions saml, CancellationToken ct) =>
             Results.Json(new
             {
                 needsSetup = await service.NeedsSetupAsync(ct),
                 twoFactor = options.TwoFactor.ToString(),
                 pleasanterSso = sso.Enabled ? new { enabled = true, loginUrl = sso.LoginUrl, buttonLabel = sso.ButtonLabel } : null,
+                saml = saml.Enabled ? new { enabled = true, buttonLabel = saml.ButtonLabel, logout = saml.SingleLogoutEnabled } : null,
+                // 外部ログイン(SAML)のあと、2 要素の途中で画面へ戻ってきたときの続き
+                pendingStep = await service.PendingStepAsync(context.Request.Cookies[CookieName], ct),
             }));
         auth.MapPost("/setup", SetupAsync);
         auth.MapPost("/login", LoginAsync);
@@ -76,7 +79,8 @@ public static class AdminEndpoints
 
         var session = app.MapGroup("/api/auth").AddEndpointFilter(RequireRole(AdminRoles.Viewer));
         session.MapPost("/logout", LogoutAsync);
-        session.MapGet("/me", (HttpContext context) => Results.Json(ToView(CurrentUser(context))));
+        session.MapGet("/me", async (HttpContext context, AdminSessionStore sessions) =>
+            Results.Json(ToView(CurrentUser(context)) with { ViaSaml = await sessions.GetSamlKeysAsync(CurrentSessionId(context), context.RequestAborted).ConfigureAwait(false) is not null }));
         session.MapPost("/password", ChangePasswordAsync);
         session.MapPost("/totp/begin", BeginTotpAsync);
         session.MapPost("/totp/complete", CompleteTotpAsync);
@@ -218,6 +222,10 @@ public static class AdminEndpoints
                 return Results.Json(new { error = "ログイン ID・パスワード、またはコードが違います。" }, statusCode: StatusCodes.Status401Unauthorized);
         }
     }
+
+    /// <summary>Cookie を消す。</summary>
+    public static void ClearCookie(HttpContext context, AdminAuthOptions options, string name) =>
+        context.Response.Cookies.Delete(name, new CookieOptions { Path = "/", Secure = options.SecureCookie, SameSite = SameSiteMode.Strict, HttpOnly = true });
 
     private static void SetCookie(HttpContext context, AdminAuthOptions options, string value, TimeSpan lifetime, string name = CookieName) =>
         context.Response.Cookies.Append(name, value, new CookieOptions

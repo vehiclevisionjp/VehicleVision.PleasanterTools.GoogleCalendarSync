@@ -47,6 +47,29 @@ public sealed class AdminAuthOptions
 
     /// <summary>外部設定から読む。<b>知らない 2 要素の方針は、起動時に止める</b>（誤記で保護を外さない）。</summary>
     /// <exception cref="InvalidOperationException">2 要素の方針の値が不正。</exception>
+    /// <summary>
+    /// 外から見た本ツールの URL(SAML の ACS の宛先を作るのに使う)。<b>設定すれば要求の Host を信じない</b>(リバースプロキシの後ろでは設定する)。
+    /// 空なら要求から作る。<c>http(s)</c> の絶対 URL だけ。
+    /// </summary>
+    public string? PublicBaseUrl { get; init; }
+
+    private static string? NormalizePublicBaseUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        if (!Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+            || !string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment) || !string.IsNullOrEmpty(uri.UserInfo))
+        {
+            throw new InvalidOperationException("Admin:PublicBaseUrl は http(s) の絶対 URL で書いてください(問い合わせ文字列・資格情報は不可)。");
+        }
+
+        return uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+    }
+
     public static AdminAuthOptions FromConfiguration(IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -67,6 +90,7 @@ public sealed class AdminAuthOptions
             SetupToken = configuration["Admin:SetupToken"],
             SecureCookie = configuration.GetValue("Admin:SecureCookie", true),
             TwoFactor = policy,
+            PublicBaseUrl = NormalizePublicBaseUrl(configuration["Admin:PublicBaseUrl"]),
         };
     }
 }
@@ -149,6 +173,20 @@ public sealed class AdminAuthService(
     public const string ReenrollKind = "Reenroll";
 
     private const int LoginIdMaxLength = 64;
+
+    /// <summary>外部ログイン(SAML)の入口を、同じ接続元から 1 分に叩ける回数で絞る。超えたら <c>true</c>。</summary>
+    public async Task<bool> ExternalLoginRateLimitedAsync(string? ip, CancellationToken cancellationToken)
+    {
+        var window = time.GetUtcNow().ToUnixTimeSeconds() / 60;
+        return await rateLimits.HitAsync("external:ip:" + Digest(ip ?? "unknown"), window, cancellationToken).ConfigureAwait(false) > options.LoginAttemptsPerMinutePerIp;
+    }
+
+    /// <summary>ログインの途中(Pending)なら、続きの段階。<c>totp</c>(登録済みでコード待ち)・<c>enroll</c>(登録待ち)。途中でなければ <c>null</c>。</summary>
+    public async Task<string?> PendingStepAsync(string? sessionId, CancellationToken cancellationToken)
+    {
+        var found = await FindPendingUserAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        return found is null ? null : found.Value.User.TotpEnabled ? "totp" : "enroll";
+    }
 
     /// <summary>いまの時刻（外部ログインの締め出しの判定用）。</summary>
     public DateTimeOffset Now => time.GetUtcNow();

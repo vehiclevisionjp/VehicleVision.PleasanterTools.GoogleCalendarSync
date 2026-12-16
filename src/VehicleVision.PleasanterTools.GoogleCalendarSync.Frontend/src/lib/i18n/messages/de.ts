@@ -215,4 +215,7 @@ export const de: Record<MessageKey, string> = {
   ssoLocked: 'Die Anmeldung ist vorübergehend nicht möglich. Versuchen Sie es später erneut.',
   ssoUpstream: 'Pleasanter ist nicht erreichbar. Versuchen Sie es später erneut.',
   ssoSetupRequired: 'Erstellen Sie den ersten Administrator mit einem Passwort.',
+  samlButton: 'Mit SAML anmelden',
+  samlInvalid: 'Die SAML-Anmeldung konnte nicht angenommen werden. Versuchen Sie es erneut und wenden Sie sich bei weiteren Problemen an einen Administrator.',
+  samlRateLimited: 'Zu viele Versuche. Versuchen Sie es später erneut.',
 };

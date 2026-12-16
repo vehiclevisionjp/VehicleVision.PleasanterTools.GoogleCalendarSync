@@ -6,6 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 管理画面の SAML 2.0 ログイン(CalendarFeed・Questionnaire と同じ依存・同じ版)。BSD-3-Clause -->
+    <PackageReference Include="ITfoxtec.Identity.Saml2" Version="4.22.3" />
+    <PackageReference Include="ITfoxtec.Identity.Saml2.MvcCore" Version="4.22.3" />
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.6.0" />
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Web" Version="0.6.0" />
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />

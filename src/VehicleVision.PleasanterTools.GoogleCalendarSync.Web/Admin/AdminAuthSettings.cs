@@ -19,6 +19,10 @@ public static class AdminAuthSettings
 
     private static readonly string[] JitRoles = [AdminRoles.Viewer];
 
+    /// <summary>SAML の設定を登録する(既定は無効)。設定の誤りは起動時に止める。</summary>
+    public static void AddSaml(IServiceCollection services, IConfiguration configuration) =>
+        services.AddSingleton(ReadSaml(configuration));
+
     /// <summary>Pleasanter SSO の設定を読む。誤りは <see cref="InvalidOperationException"/>（起動時に止める）。</summary>
     public static PleasanterSsoOptions ReadSso(IConfiguration configuration)
     {
