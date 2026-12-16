@@ -101,13 +101,17 @@ public sealed class SyncComposer(
     }
 
     /// <summary>設定の API キーを、呼び出しのたびに DB から解決する。</summary>
-    private sealed class ConfigOptionsProvider(SyncConfigStore configs, string configId, string baseUrl, bool allowInsecureHttp)
+    /// <remarks>
+    /// 空白だけのキーも「未登録」として、ここで止める（DotNetClient 0.6.0 以降は空白だけを未設定とみなし、
+    /// 通信の前に <see cref="ArgumentException"/> を出す。その前に、本ツールの文言で止めるため）。
+    /// </remarks>
+    internal sealed class ConfigOptionsProvider(SyncConfigStore configs, string configId, string baseUrl, bool allowInsecureHttp)
         : IPleasanterOptionsProvider
     {
         public async Task<PleasanterOptions> GetAsync(CancellationToken cancellationToken)
         {
             var apiKey = await configs.GetPleasanterApiKeyAsync(configId, cancellationToken).ConfigureAwait(false);
-            return string.IsNullOrEmpty(apiKey)
+            return string.IsNullOrWhiteSpace(apiKey)
                 ? throw new InvalidOperationException("Pleasanter の API キーが登録されていないか、復号できません。")
                 : new PleasanterOptions { BaseUrl = baseUrl, ApiKey = apiKey, AllowInsecureHttp = allowInsecureHttp };
         }
