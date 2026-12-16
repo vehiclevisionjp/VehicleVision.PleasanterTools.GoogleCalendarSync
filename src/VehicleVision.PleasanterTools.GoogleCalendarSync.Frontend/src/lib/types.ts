@@ -17,6 +17,12 @@ export type LoginResponse = { step: 'done'; user: Me; recoveryCodesLeft: number 
 
 export type TwoFactorPolicy = 'Required' | 'Optional' | 'Disabled';
 
+export type SsoOption = { enabled: true; loginUrl: string; buttonLabel: string };
+
+export type StatusResponse = { needsSetup: boolean; twoFactor: TwoFactorPolicy; pleasanterSso: SsoOption | null };
+
+export type SsoCheckResponse = { status: 'unauthenticated' } | { status: 'signedIn'; next: 'done' | 'totp' | 'enroll' };
+
 export type Invitation = { token: string; expiresAt: string };
 
 export type Direction = 'both' | 'googleToPleasanter' | 'pleasanterToGoogle';

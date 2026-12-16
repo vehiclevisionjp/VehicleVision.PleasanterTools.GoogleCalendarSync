@@ -207,4 +207,12 @@ export const de: Record<MessageKey, string> = {
   enrollRequiredHint: 'Für diese Verwaltungsoberfläche ist die Zwei-Faktor-Authentifizierung erforderlich. Scannen Sie den QR-Code mit einer Authenticator-App und geben Sie den 6-stelligen Code ein.',
   passwordRejected: 'Das Passwort ist falsch.',
   inviteDone: 'Ihr Passwort wurde festgelegt.',
+  ssoButton: 'Mit Pleasanter anmelden',
+  ssoWaiting: 'Warte auf die Anmeldung bei Pleasanter. Melden Sie sich im geöffneten Fenster an.',
+  ssoNotAllowed: 'Dieses Pleasanter-Konto gehört keiner zugelassenen Abteilung oder Gruppe an.',
+  ssoUnknownUser: 'Dieses Konto ist nicht als Administrator registriert. Bitten Sie einen Administrator um eine Einladung.',
+  ssoDisabled: 'Dieses Konto wurde deaktiviert.',
+  ssoLocked: 'Die Anmeldung ist vorübergehend nicht möglich. Versuchen Sie es später erneut.',
+  ssoUpstream: 'Pleasanter ist nicht erreichbar. Versuchen Sie es später erneut.',
+  ssoSetupRequired: 'Erstellen Sie den ersten Administrator mit einem Passwort.',
 };

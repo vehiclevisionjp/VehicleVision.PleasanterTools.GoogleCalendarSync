@@ -88,6 +88,8 @@ public static class GoogleCalendarSyncApp
         services.AddSingleton(sp => new AuditLogStore(sp.GetRequiredService<IDbConnectionFactory>()));
         services.AddSingleton(sp => new RateLimitStore(sp.GetRequiredService<IDbConnectionFactory>()));
         services.AddSingleton<AdminAuthService>();
+        services.AddSingleton<ExternalSignIn>();
+        AdminAuthSettings.AddPleasanterSso(services, configuration);
     }
 
     private static void AddSync(IServiceCollection services, WebSettings web, FailureMailOptions mail)
@@ -151,6 +153,7 @@ public static class GoogleCalendarSyncApp
     public static void MapEndpoints(WebApplication app)
     {
         AdminEndpoints.Map(app);
+        app.MapPleasanterSso();
         app.MapAdminUi();
         ConfigEndpoints.Map(app);
         app.MapGet("/healthz", () => Results.Text("ok"));

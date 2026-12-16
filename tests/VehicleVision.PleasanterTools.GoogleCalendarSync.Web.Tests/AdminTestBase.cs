@@ -38,7 +38,7 @@ public abstract class AdminTestBase : IDisposable
         }
     }
 
-    protected async Task<(WebApplication App, HttpClient Http)> StartAsync(AdminAuthOptions? options = null, bool secureCookie = false, string? token = Token, IEnumerable<string>? extraArgs = null)
+    protected async Task<(WebApplication App, HttpClient Http)> StartAsync(AdminAuthOptions? options = null, bool secureCookie = false, string? token = Token, IEnumerable<string>? extraArgs = null, Action<WebApplicationBuilder>? configure = null)
     {
         string[] args =
         [
@@ -55,6 +55,7 @@ public abstract class AdminTestBase : IDisposable
         var app = GoogleCalendarSyncApp.Create(args, b =>
         {
             b.Services.AddSingleton(new PasswordHasher(1000));
+            configure?.Invoke(b);
             if (options is not null)
             {
                 b.Services.AddSingleton(options);

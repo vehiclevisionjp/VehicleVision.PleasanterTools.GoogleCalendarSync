@@ -2,7 +2,7 @@
   import { api } from './lib/api';
   import { resolveLanguage, t } from './lib/i18n/state.svelte';
   import type { MessageKey } from './lib/i18n/messages';
-  import type { LoginResponse, Me } from './lib/types';
+  import type { LoginResponse, Me, SsoOption } from './lib/types';
   import AccountPanel from './components/AccountPanel.svelte';
   import AuditLogList from './components/AuditLogList.svelte';
   import ConfigList from './components/ConfigList.svelte';
@@ -22,6 +22,7 @@
   let me = $state<Me | null>(null);
   let tab = $state<Tab>('configs');
   let notice = $state('');
+  let sso = $state<SsoOption | null>(null);
   /** 招待の URL（?invite=…）のトークン。受け取るまで保持し、受け取ったらアドレスバーから消す。 */
   let inviteToken = $state('');
   /** 招待の受け取り後、2 要素の続きから始める（登録済み: totp、必須で未登録: enroll）。 */
@@ -68,6 +69,7 @@
     }
 
     const status = await api.status();
+    sso = status.ok ? status.value.pleasanterSso : null;
     if (status.ok && status.value.needsSetup) {
       phase = 'setup';
       return;
@@ -139,7 +141,7 @@
     }}
   />
 {:else if phase === 'login'}
-  <LoginPanel {notice} initialStep={loginStep} onsignedin={(value, left) => ((loginStep = 'password'), enter(value, left))} />
+  <LoginPanel {notice} {sso} initialStep={loginStep} onsignedin={(value, left) => ((loginStep = 'password'), enter(value, left))} />
 {:else if me}
   <a class="skip-link" href="#main-content" onclick={skipToContent}>{t('skipToContent')}</a>
   <header class="shell-header">

@@ -207,4 +207,12 @@ export const ko: Record<MessageKey, string> = {
   enrollRequiredHint: '이 관리 화면에서는 2단계 인증이 필수입니다. 인증 앱으로 QR 코드를 스캔하고 표시된 6자리 코드로 등록을 완료하세요.',
   passwordRejected: '비밀번호가 올바르지 않습니다.',
   inviteDone: '비밀번호를 설정했습니다.',
+  ssoButton: 'Pleasanter로 로그인',
+  ssoWaiting: 'Pleasanter 로그인을 기다리는 중입니다. 열린 창에서 로그인하세요.',
+  ssoNotAllowed: '이 Pleasanter 계정은 허용된 부서 또는 그룹에 속하지 않습니다.',
+  ssoUnknownUser: '이 계정은 관리자로 등록되어 있지 않습니다. 관리자에게 초대를 요청하세요.',
+  ssoDisabled: '이 계정은 비활성화되었습니다.',
+  ssoLocked: '일시적으로 로그인할 수 없습니다. 잠시 후 다시 시도하세요.',
+  ssoUpstream: 'Pleasanter에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
+  ssoSetupRequired: '첫 관리자는 비밀번호로 만드세요.',
 };

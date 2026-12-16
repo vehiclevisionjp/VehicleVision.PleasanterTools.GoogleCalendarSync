@@ -218,6 +218,14 @@ export const ja = {
   enrollRequiredHint: 'この管理画面では 2 要素認証が必須です。認証アプリで QR コードを読み取り、表示された 6 桁のコードで登録を完了してください。',
   passwordRejected: 'パスワードが違います。',
   inviteDone: 'パスワードを設定しました。',
+  ssoButton: 'Pleasanter でログイン',
+  ssoWaiting: 'Pleasanter でのログインを待っています。開いた画面でログインしてください。',
+  ssoNotAllowed: 'Pleasanter のこのアカウントは、許可された所属ではありません。',
+  ssoUnknownUser: 'このアカウントは、管理者として登録されていません。管理者に招待を依頼してください。',
+  ssoDisabled: 'このアカウントは無効にされています。',
+  ssoLocked: 'ログインが一時的にできません。しばらくしてからやり直してください。',
+  ssoUpstream: 'Pleasanter に確かめられませんでした。しばらくしてからやり直してください。',
+  ssoSetupRequired: '最初の管理者は、パスワードで作成してください。',
 } as const;
 
 export type MessageKey = keyof typeof ja;

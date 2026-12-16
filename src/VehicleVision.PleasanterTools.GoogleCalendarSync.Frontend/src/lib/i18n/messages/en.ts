@@ -216,4 +216,12 @@ export const en: Record<MessageKey, string> = {
   enrollRequiredHint: 'Two-factor authentication is required for this admin console. Scan the QR code with an authenticator app and enter the 6-digit code to finish.',
   passwordRejected: 'The password is incorrect.',
   inviteDone: 'Your password has been set.',
+  ssoButton: 'Sign in with Pleasanter',
+  ssoWaiting: 'Waiting for you to sign in to Pleasanter. Sign in on the window that opened.',
+  ssoNotAllowed: 'This Pleasanter account is not in an allowed department or group.',
+  ssoUnknownUser: 'This account is not registered as an administrator. Ask an administrator to invite you.',
+  ssoDisabled: 'This account has been disabled.',
+  ssoLocked: 'Sign-in is temporarily unavailable. Try again later.',
+  ssoUpstream: 'Pleasanter could not be reached. Try again later.',
+  ssoSetupRequired: 'Create the first administrator with a password.',
 };

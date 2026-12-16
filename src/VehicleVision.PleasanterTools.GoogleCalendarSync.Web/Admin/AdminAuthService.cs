@@ -150,6 +150,9 @@ public sealed class AdminAuthService(
 
     private const int LoginIdMaxLength = 64;
 
+    /// <summary>いまの時刻（外部ログインの締め出しの判定用）。</summary>
+    public DateTimeOffset Now => time.GetUtcNow();
+
     /// <summary>まだ管理者が 1 人もいないか。</summary>
     public async Task<bool> NeedsSetupAsync(CancellationToken cancellationToken) =>
         await users.CountAsync(cancellationToken).ConfigureAwait(false) == 0;
