@@ -24,9 +24,9 @@
       },
       "VehicleVision.PleasanterTools.Core.Mail": {
         "type": "Direct",
-        "requested": "[0.6.0, )",
-        "resolved": "0.6.0",
-        "contentHash": "KMeALBcXQ4aJEsscHeBqyVUdyP/BsTCcBEjQS1TlvZzs89ioHkLH+JJyzhy6cbmLzlqWdSNReJ38XbrFpfcR3Q==",
+        "requested": "[0.6.1, )",
+        "resolved": "0.6.1",
+        "contentHash": "bQE6ttnthJAHUMEkgYs5wWpy/dvsANFcTrLaM5EBYzkbk6S2xdkC0T8pxPBVoTT9ZVVcPtEOW83F9knsxHJPCw==",
         "dependencies": {
           "AWSSDK.SimpleEmailV2": "4.1.1",
           "Azure.Communication.Email": "1.1.0",
@@ -38,13 +38,13 @@
       },
       "VehicleVision.PleasanterTools.Core.Web": {
         "type": "Direct",
-        "requested": "[0.6.0, )",
-        "resolved": "0.6.0",
-        "contentHash": "6ffV0BqdZGI85wBOptXZAxjIo6xK33p/+hLEUKbYAfgQj4xN27/DPG1wv1JllpNj/6/hZJXYe8J3ynceIKpfyQ==",
+        "requested": "[0.6.1, )",
+        "resolved": "0.6.1",
+        "contentHash": "qkcxHwzKoGi169mWqXJKBF5ERhmBEa4/pl5xof3WCMb2xHnaIEq+Hneir2VWDkSwww5HLVX1FfhfT+mvnEwtiw==",
         "dependencies": {
           "Fido2": "4.3.3",
           "Otp.NET": "1.4.1",
-          "VehicleVision.PleasanterTools.Core.Security": "0.6.0"
+          "VehicleVision.PleasanterTools.Core.Security": "0.6.1"
         }
       },
       "AWSSDK.Core": {
@@ -582,8 +582,8 @@
       },
       "VehicleVision.PleasanterTools.Core.Data": {
         "type": "Transitive",
-        "resolved": "0.6.0",
-        "contentHash": "co4/2fTi9jDTJRRbkFwgepjSN1aiRlLGwyYWglJT2dQmt+lJYLrnlIzxlE3F8a8wyetRD/KlG2pC5iDGZx+WZQ==",
+        "resolved": "0.6.1",
+        "contentHash": "JO7jhEZLk23UBcLLNSZjEI2i/C/ajbnImqx20OYbIUi4iLKfuMuPAtS8B1HGfafHxu0xvv88LiuVnWrrEKYQQw==",
         "dependencies": {
           "Dapper": "2.1.100",
           "FluentMigrator": "8.0.1",
@@ -592,6 +592,7 @@
           "FluentMigrator.Runner.Postgres": "8.0.1",
           "FluentMigrator.Runner.SQLite": "8.0.1",
           "FluentMigrator.Runner.SqlServer": "8.0.1",
+          "Microsoft.Bcl.Cryptography": "10.0.16",
           "Microsoft.Data.SqlClient": "8.0.0",
           "Microsoft.Data.Sqlite": "11.0.0",
           "Microsoft.Extensions.DependencyInjection": "11.0.0",
@@ -601,8 +602,8 @@
       },
       "VehicleVision.PleasanterTools.Core.Security": {
         "type": "Transitive",
-        "resolved": "0.6.0",
-        "contentHash": "TBHHbzrv8KtiupnkAcMYCxjw/VjYSu8BKjuCVLkOMav1jzBBGKXTBkosSuAgzsY0sERvWYY5ZVQVxqof3YXhTA=="
+        "resolved": "0.6.1",
+        "contentHash": "+klNvE8LIFRLbVeBLyjzUgEHJArIM4Vp3kVnv1f9zj0H5w90wxaxsCrCyYiQInYD9jv+E2B41CJ11SnGuDoKNg=="
       },
       "VehicleVision.PleasanterTools.DotNetClient": {
         "type": "Transitive",
@@ -621,9 +622,8 @@
       "vehiclevision.pleasantertools.googlecalendarsync.data": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
-          "VehicleVision.PleasanterTools.Core.Data": "[0.6.0, )",
-          "VehicleVision.PleasanterTools.Core.Security": "[0.6.0, )",
+          "VehicleVision.PleasanterTools.Core.Data": "[0.6.1, )",
+          "VehicleVision.PleasanterTools.Core.Security": "[0.6.1, )",
           "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.0, )"
         }
       },
