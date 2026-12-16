@@ -2,17 +2,18 @@
   import { api } from './lib/api';
   import { resolveLanguage, t } from './lib/i18n/state.svelte';
   import type { MessageKey } from './lib/i18n/messages';
-  import type { Me } from './lib/types';
+  import type { LoginResponse, Me } from './lib/types';
   import AccountPanel from './components/AccountPanel.svelte';
   import AuditLogList from './components/AuditLogList.svelte';
   import ConfigList from './components/ConfigList.svelte';
   import LanguageSelect from './components/LanguageSelect.svelte';
+  import InvitationPanel from './components/InvitationPanel.svelte';
   import LoginPanel from './components/LoginPanel.svelte';
   import Notice from './components/Notice.svelte';
   import SetupPanel from './components/SetupPanel.svelte';
   import UserList from './components/UserList.svelte';
 
-  type Phase = 'loading' | 'setup' | 'login' | 'app';
+  type Phase = 'loading' | 'setup' | 'login' | 'invite' | 'app';
   type Tab = 'configs' | 'users' | 'audit' | 'account';
 
   const ROOT = '/admin';
@@ -21,6 +22,10 @@
   let me = $state<Me | null>(null);
   let tab = $state<Tab>('configs');
   let notice = $state('');
+  /** 招待の URL（?invite=…）のトークン。受け取るまで保持し、受け取ったらアドレスバーから消す。 */
+  let inviteToken = $state('');
+  /** 招待の受け取り後、2 要素の続きから始める（登録済み: totp、必須で未登録: enroll）。 */
+  let loginStep = $state<'password' | 'totp' | 'enroll'>('password');
 
   /** 画面の出し分けは役割で行う（サーバも同じ検査をする。画面は親切のため）。 */
   const TABS: { id: Tab; label: MessageKey; adminOnly: boolean }[] = [
@@ -53,6 +58,15 @@
 
   async function boot(): Promise<void> {
     resolveLanguage();
+    const invite = new URLSearchParams(location.search).get('invite');
+    if (invite) {
+      inviteToken = invite;
+      // トークンを履歴・Referer に残さない
+      history.replaceState(null, '', location.pathname);
+      phase = 'invite';
+      return;
+    }
+
     const status = await api.status();
     if (status.ok && status.value.needsSetup) {
       phase = 'setup';
@@ -72,6 +86,18 @@
   function skipToContent(event: Event): void {
     event.preventDefault();
     document.getElementById('main-content')?.focus();
+  }
+
+  function accepted(value: LoginResponse): void {
+    inviteToken = '';
+    if (value.step === 'done') {
+      enter(value.user, value.recoveryCodesLeft);
+      notice = t('inviteDone');
+      return;
+    }
+
+    loginStep = value.step;
+    phase = 'login';
   }
 
   async function signOut(): Promise<void> {
@@ -102,8 +128,18 @@
       phase = 'login';
     }}
   />
+{:else if phase === 'invite'}
+  <InvitationPanel
+    token={inviteToken}
+    onaccepted={accepted}
+    oncancel={() => {
+      inviteToken = '';
+      phase = 'loading';
+      void boot();
+    }}
+  />
 {:else if phase === 'login'}
-  <LoginPanel {notice} onsignedin={(value, left) => enter(value, left)} />
+  <LoginPanel {notice} initialStep={loginStep} onsignedin={(value, left) => ((loginStep = 'password'), enter(value, left))} />
 {:else if me}
   <a class="skip-link" href="#main-content" onclick={skipToContent}>{t('skipToContent')}</a>
   <header class="shell-header">

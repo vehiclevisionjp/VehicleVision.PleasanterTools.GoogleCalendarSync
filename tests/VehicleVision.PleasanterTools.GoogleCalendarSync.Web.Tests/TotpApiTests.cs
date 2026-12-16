@@ -17,13 +17,9 @@ public sealed class TotpApiTests : AdminTestBase
     {
         var (_, http) = await StartAsync(options);
         var session = await SetupAndLoginAsync(http);
-        var begin = await PostAsync(http, "/api/auth/totp/begin", new { password = AdminPassword }, session);
-        Assert.Equal(HttpStatusCode.OK, begin.StatusCode);
-        var json = await JsonOf(begin);
-        var secret = json.GetProperty("secret").GetString()!;
-        Assert.StartsWith("otpauth://totp/", json.GetProperty("uri").GetString(), StringComparison.Ordinal);
+        var (secret, cookies) = await BeginTotpAsync(http, session);
 
-        var complete = await PostAsync(http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, session);
+        var complete = await PostAsync(http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, cookies);
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
         var codes = (await JsonOf(complete)).GetProperty("recoveryCodes").EnumerateArray().Select(e => e.GetString()!).ToList();
         return new Enrolled(http, session, secret, codes);
@@ -41,21 +37,29 @@ public sealed class TotpApiTests : AdminTestBase
     {
         var (_, http) = await StartAsync();
         var session = await SetupAndLoginAsync(http);
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/auth/totp/begin", new { password = "wrong password value" }, session)).StatusCode);
+        // パスワードの再確認の間違いは 401（ログインと同じ失敗回数に数える）
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(http, "/api/auth/totp/begin", new { password = "wrong password value" }, session)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(http, "/api/auth/totp/begin", new { password = AdminPassword })).StatusCode);
 
-        var secret = (await JsonOf(await PostAsync(http, "/api/auth/totp/begin", new { password = AdminPassword }, session))).GetProperty("secret").GetString()!;
+        var (secret, cookies) = await BeginTotpAsync(http, session);
         Assert.False((await JsonOf(await GetAsync(http, "/api/auth/me", session))).GetProperty("totpEnabled").GetBoolean());
 
+        // Reenroll が無いと、完了できない（同じ人の Reenroll が要る）
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, session)).StatusCode);
+
         // 間違ったコードでは有効にならず、ログインはパスワードだけで入れる
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/auth/totp/complete", new { code = "000000" }, session)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/auth/totp/complete", new { code = "000000" }, cookies)).StatusCode);
         Assert.Equal("done", (await JsonOf(await PostAsync(http, "/api/auth/login", new { loginId = "admin", password = AdminPassword }))).GetProperty("step").GetString());
 
-        Assert.Equal(HttpStatusCode.OK, (await PostAsync(http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, session)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, cookies)).StatusCode);
         Assert.True((await JsonOf(await GetAsync(http, "/api/auth/me", session))).GetProperty("totpEnabled").GetBoolean());
 
-        // すでに有効なら、もう一度は始められない
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/auth/totp/begin", new { password = AdminPassword }, session)).StatusCode);
+        // 使った Reenroll は、もう使えない
+        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(http, "/api/auth/totp/complete", new { code = CodeAt(secret, 1) }, cookies)).StatusCode);
+
+        // 登録済みでも、パスワードの再確認をすれば登録し直せる（完了までは、いまの鍵と復旧コードのまま）
+        var (_, again) = await BeginTotpAsync(http, session);
+        Assert.NotEqual(cookies, again);
     }
 
     [Fact]
@@ -158,7 +162,7 @@ public sealed class TotpApiTests : AdminTestBase
 
         // ロックされた Pending は捨てられ、正しいコードでも通らない。パスワードからやり直しても、ロック中は入れない
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(e.Http, "/api/auth/login/totp", new { code = CodeAt(e.Secret, 1) }, pending)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(e.Http, "/api/auth/login", new { loginId = "admin", password = AdminPassword })).StatusCode);
+        Assert.Equal(HttpStatusCode.Locked, (await PostAsync(e.Http, "/api/auth/login", new { loginId = "admin", password = AdminPassword })).StatusCode);
     }
 
     [Fact]
@@ -185,7 +189,7 @@ public sealed class TotpApiTests : AdminTestBase
         var e = await EnrollAsync();
         var other = CookieOf(await PostAsync(e.Http, "/api/auth/login/totp", new { code = CodeAt(e.Secret, 1) }, (await PasswordStepAsync(e.Http)).Pending))!;
 
-        Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(e.Http, "/api/auth/totp/disable", new { password = "wrong password value" }, e.Session)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PostAsync(e.Http, "/api/auth/totp/disable", new { password = "wrong password value" }, e.Session)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(e.Http, "/api/auth/totp/disable", new { password = AdminPassword }, e.Session)).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(e.Http, "/api/auth/me", e.Session)).StatusCode);
@@ -198,10 +202,10 @@ public sealed class TotpApiTests : AdminTestBase
     {
         var e = await EnrollAsync();
         // 2 人目(Administrator)を作り、TOTP を登録させる
-        Assert.Equal(HttpStatusCode.Created, (await PostAsync(e.Http, "/api/admin/users", new { loginId = "second", password = "another long password", role = "Administrator" }, e.Session)).StatusCode);
+        await CreateUserAsync(e.Http, e.Session, "second", "another long password", "Administrator");
         var second = await LoginAsync(e.Http, "second", "another long password");
-        var secret = (await JsonOf(await PostAsync(e.Http, "/api/auth/totp/begin", new { password = "another long password" }, second))).GetProperty("secret").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await PostAsync(e.Http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, second)).StatusCode);
+        var (secret, secondCookies) = await BeginTotpAsync(e.Http, second, "another long password");
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(e.Http, "/api/auth/totp/complete", new { code = CodeAt(secret) }, secondCookies)).StatusCode);
 
         var users = await JsonOf(await GetAsync(e.Http, "/api/admin/users", e.Session));
         var id = users.EnumerateArray().Single(u => u.GetProperty("loginId").GetString() == "second").GetProperty("id").GetGuid();
@@ -214,7 +218,7 @@ public sealed class TotpApiTests : AdminTestBase
         Assert.Equal("done", (await JsonOf(again)).GetProperty("step").GetString());
 
         // Viewer は解除できない
-        Assert.Equal(HttpStatusCode.Created, (await PostAsync(e.Http, "/api/admin/users", new { loginId = "viewer1", password = "another long password", role = "Viewer" }, e.Session)).StatusCode);
+        await CreateUserAsync(e.Http, e.Session, "viewer1", "another long password", "Viewer");
         var viewer = await LoginAsync(e.Http, "viewer1", "another long password");
         Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(e.Http, $"/api/admin/users/{id}/totp/reset", new { }, viewer)).StatusCode);
     }

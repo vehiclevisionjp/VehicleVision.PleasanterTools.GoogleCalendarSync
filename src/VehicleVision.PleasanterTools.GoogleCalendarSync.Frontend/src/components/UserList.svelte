@@ -3,7 +3,7 @@
   import { errorText } from '../lib/errors';
   import { ROLE_LABELS } from '../lib/i18n/labels';
   import { dt, t } from '../lib/i18n/state.svelte';
-  import type { AdminUser, Me, Role } from '../lib/types';
+  import type { AdminUser, Invitation, Me, Role } from '../lib/types';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import Modal from './Modal.svelte';
   import Notice from './Notice.svelte';
@@ -16,7 +16,6 @@
   let message = $state('');
   let adding = $state(false);
   let loginId = $state('');
-  let password = $state('');
   let role = $state<Role>('Viewer');
   let busy = $state(false);
   let resetTarget = $state<AdminUser | null>(null);
@@ -32,13 +31,21 @@
     users = result.value;
   }
 
+  /** 出したばかりの招待（トークンの現物は、この画面でしか見られない）。 */
+  let issued = $state<{ loginId: string; url: string; expiresAt: string } | null>(null);
+  let copied = $state(false);
+
+  function show(user: AdminUser, invitation: Invitation): void {
+    issued = { loginId: user.loginId, url: `${location.origin}/admin/?invite=${encodeURIComponent(invitation.token)}`, expiresAt: invitation.expiresAt };
+    copied = false;
+  }
+
   async function create(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     busy = true;
     error = '';
-    const result = await api.createUser(loginId.trim(), password, role);
+    const result = await api.inviteUser(loginId.trim(), role);
     busy = false;
-    password = '';
     if (!result.ok) {
       error = errorText(result);
       return;
@@ -47,7 +54,28 @@
     adding = false;
     loginId = '';
     message = t('userCreated');
+    show(result.value.user, result.value.invitation);
     await load();
+  }
+
+  async function reinvite(user: AdminUser): Promise<void> {
+    error = '';
+    message = '';
+    const result = await api.reinviteUser(user.id);
+    if (!result.ok) {
+      error = errorText(result);
+      return;
+    }
+
+    show(result.value.user, result.value.invitation);
+    await load();
+  }
+
+  async function copy(): Promise<void> {
+    if (issued) {
+      await navigator.clipboard.writeText(issued.url);
+      copied = true;
+    }
   }
 
   async function changeRole(user: AdminUser, next: Role): Promise<void> {
@@ -97,6 +125,20 @@
 </div>
 {#if message}<Notice kind="ok">{message}</Notice>{/if}
 {#if error}<Notice>{error}</Notice>{/if}
+{#if issued}
+  <div class="card">
+    <p>{t('inviteCreated')}</p>
+    <div class="field">
+      <label for="invite-url">{t('inviteUrlLabel')}: <span class="mono">{issued.loginId}</span></label>
+      <input id="invite-url" type="text" class="mono" readonly value={issued.url} onfocus={(e) => e.currentTarget.select()} />
+      <p class="hint">{t('inviteExpires', { time: dt(issued.expiresAt) })}</p>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" onclick={() => (issued = null)}>{t('close')}</button>
+      <button type="button" class="btn primary" onclick={copy}>{copied ? t('inviteCopied') : t('inviteCopy')}</button>
+    </div>
+  </div>
+{/if}
 
 <div class="card table-wrap">
   {#if !loaded}
@@ -117,7 +159,7 @@
       <tbody>
         {#each users as user (user.id)}
           <tr>
-            <td class="mono">{user.loginId}</td>
+            <td class="mono">{user.loginId}{#if user.invitationPending} <span class="badge warn">{t('invitePendingBadge')}</span>{/if}</td>
             <td>
               <select
                 aria-label={t('fRole')}
@@ -139,6 +181,9 @@
               {#if user.totpEnabled}
                 <button type="button" class="btn small" onclick={() => (resetTarget = user)}>{t('totpReset')}</button>
               {/if}
+              {#if user.invitationPending}
+                <button type="button" class="btn small" onclick={() => reinvite(user)}>{t('inviteReissue')}</button>
+              {/if}
             </td>
           </tr>
         {/each}
@@ -154,11 +199,7 @@
         <label for="nu-id">{t('loginId')}</label>
         <input id="nu-id" type="text" autocomplete="off" required maxlength="64" bind:value={loginId} />
       </div>
-      <div class="field">
-        <label for="nu-pw">{t('password')}</label>
-        <input id="nu-pw" type="password" autocomplete="new-password" required minlength="12" maxlength="128" bind:value={password} />
-        <p class="hint">{t('passwordHint')} {t('initialPasswordHint')}</p>
-      </div>
+      <p class="hint">{t('userInviteNote')}</p>
       <div class="field">
         <label for="nu-role">{t('fRole')}</label>
         <select id="nu-role" bind:value={role}>
@@ -167,7 +208,7 @@
       </div>
       <div class="dialog-actions">
         <button type="button" class="btn" onclick={() => (adding = false)}>{t('cancel')}</button>
-        <button type="submit" class="btn primary" disabled={busy}>{t('create')}</button>
+        <button type="submit" class="btn primary" disabled={busy}>{t('userInviteSubmit')}</button>
       </div>
     </form>
   </Modal>

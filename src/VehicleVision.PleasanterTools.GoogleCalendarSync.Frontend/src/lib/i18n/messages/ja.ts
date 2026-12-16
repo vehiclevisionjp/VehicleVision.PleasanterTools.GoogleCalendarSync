@@ -149,7 +149,6 @@ export const ja = {
   userEnable: '有効にする',
   userDisabledBadge: '無効',
   userCreated: '管理者を追加しました。',
-  initialPasswordHint: '初期パスワードです。本人に安全な方法で伝え、ログイン後に変更してもらってください。',
 
   // ---- 監査ログ ----
   auditTitle: '監査ログ',
@@ -202,6 +201,23 @@ export const ja = {
   totpResetMessage: '{loginId} の 2 要素認証を解除しますか? その利用者のログインは解除され、再登録が必要になります。',
   colTotp: '2 要素',
   totpAskPassword: '現在のパスワードを入力してください。',
+  inviteTitle: '招待の受け取り',
+  inviteHint: 'パスワードを決めて、管理者として登録します。',
+  inviteSubmit: 'パスワードを決める',
+  inviteInvalid: '招待が無効か、期限が切れています。管理者に出し直してもらってください。',
+  inviteCreated: '招待を出しました。下の URL を、本人へ安全な方法で渡してください（この画面でしか表示されません）。',
+  inviteUrlLabel: '招待の URL',
+  inviteExpires: '有効期限: {time}',
+  inviteReissue: '招待を出し直す',
+  inviteCopy: 'コピー',
+  inviteCopied: 'コピーしました。',
+  invitePendingBadge: '招待中',
+  userInviteNote: 'パスワードは本人が、招待の URL から決めます。',
+  userInviteSubmit: '招待を出す',
+  enrollTitle: '2 要素認証の登録',
+  enrollRequiredHint: 'この管理画面では 2 要素認証が必須です。認証アプリで QR コードを読み取り、表示された 6 桁のコードで登録を完了してください。',
+  passwordRejected: 'パスワードが違います。',
+  inviteDone: 'パスワードを設定しました。',
 } as const;
 
 export type MessageKey = keyof typeof ja;

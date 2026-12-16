@@ -1,5 +1,5 @@
 import { language } from './i18n/state.svelte';
-import type { AdminUser, AuditEntry, ConfigView, LoginResponse, Me, Role, SyncSettings } from './types';
+import type { AdminUser, AuditEntry, ConfigView, Invitation, LoginResponse, Me, Role, SyncSettings, TwoFactorPolicy } from './types';
 
 /**
  * 呼び出しの結果。**例外を投げずに返す**（画面は「通った / 通らなかった」と理由を出し分ける）。
@@ -49,11 +49,14 @@ const enc = encodeURIComponent;
 
 export const api = {
   // ---- 認証 ----
-  status: () => get<{ needsSetup: boolean }>('/auth/status'),
+  status: () => get<{ needsSetup: boolean; twoFactor: TwoFactorPolicy }>('/auth/status'),
   setup: (setupToken: string, loginId: string, password: string) => post<void>('/auth/setup', { setupToken, loginId, password }),
   login: (loginId: string, password: string) => post<LoginResponse>('/auth/login', { loginId, password }),
   loginTotp: (code: string) => post<LoginResponse>('/auth/login/totp', { code }),
   loginRecovery: (code: string) => post<LoginResponse>('/auth/login/recovery', { code }),
+  enrollBegin: () => post<{ secret: string; uri: string }>('/auth/enroll/begin'),
+  enrollComplete: (code: string) => post<{ recoveryCodes: string[]; user: Me }>('/auth/enroll/complete', { code }),
+  acceptInvitation: (token: string, password: string) => post<LoginResponse>('/auth/invitations/accept', { token, password }),
   totpBegin: (password: string) => post<{ secret: string; uri: string }>('/auth/totp/begin', { password }),
   totpComplete: (code: string) => post<{ recoveryCodes: string[] }>('/auth/totp/complete', { code }),
   totpDisable: (password: string) => post<void>('/auth/totp/disable', { password }),
@@ -73,7 +76,8 @@ export const api = {
 
   // ---- 管理者 ----
   users: () => get<AdminUser[]>('/admin/users'),
-  createUser: (loginId: string, password: string, role: Role) => post<AdminUser>('/admin/users', { loginId, password, role }),
+  inviteUser: (loginId: string, role: Role) => post<{ user: AdminUser; invitation: Invitation }>('/admin/users', { loginId, role }),
+  reinviteUser: (id: string) => post<{ user: AdminUser; invitation: Invitation }>(`/admin/users/${enc(id)}/invitation`),
   setUserRole: (id: string, role: Role) => put<void>(`/admin/users/${enc(id)}/role`, { role }),
   resetUserTotp: (id: string) => post<void>(`/admin/users/${enc(id)}/totp/reset`),
   setUserDisabled: (id: string, disabled: boolean) => put<void>(`/admin/users/${enc(id)}/disabled`, { disabled }),

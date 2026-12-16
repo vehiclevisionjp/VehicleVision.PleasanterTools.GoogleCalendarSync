@@ -94,6 +94,34 @@ public abstract class AdminTestBase : IDisposable
         return header?.Split(';')[0];
     }
 
+    protected static string? CookieOf(HttpResponseMessage response, string name)
+    {
+        var header = response.Headers.TryGetValues("Set-Cookie", out var values) ? values.FirstOrDefault(v => v.StartsWith(name + "=", StringComparison.Ordinal)) : null;
+        return header?.Split(';')[0];
+    }
+
+    /// <summary>管理者を招待し、招待を受け取ってパスワードを決めさせる（ログインできる状態にする）。作った利用者（JSON）を返す。</summary>
+    protected static async Task<JsonElement> CreateUserAsync(HttpClient http, string adminCookie, string loginId, string password, string role)
+    {
+        var created = await PostAsync(http, "/api/admin/users", new { loginId, role }, adminCookie);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var json = await JsonOf(created);
+        var token = json.GetProperty("invitation").GetProperty("token").GetString();
+        var accepted = await PostAsync(http, "/api/auth/invitations/accept", new { token, password });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        return json.GetProperty("user");
+    }
+
+    /// <summary>ログイン後の登録（し直し）の開始。秘密鍵と、完了に使う Cookie（Session と Reenroll）を返す。</summary>
+    protected static async Task<(string Secret, string Cookies)> BeginTotpAsync(HttpClient http, string session, string password = AdminPassword)
+    {
+        var begin = await PostAsync(http, "/api/auth/totp/begin", new { password }, session);
+        Assert.Equal(HttpStatusCode.OK, begin.StatusCode);
+        var reenroll = CookieOf(begin, AdminEndpoints.ReenrollCookieName);
+        Assert.NotNull(reenroll);
+        return ((await JsonOf(begin)).GetProperty("secret").GetString()!, $"{session}; {reenroll}");
+    }
+
     protected static async Task<string> SetupAndLoginAsync(HttpClient http, string loginId = "admin")
     {
         Assert.Equal(HttpStatusCode.Created, (await PostAsync(http, "/api/auth/setup", new { setupToken = Token, loginId, password = AdminPassword })).StatusCode);

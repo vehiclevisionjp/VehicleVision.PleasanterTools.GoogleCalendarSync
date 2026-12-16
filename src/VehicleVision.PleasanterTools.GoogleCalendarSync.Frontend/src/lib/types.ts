@@ -13,7 +13,11 @@ export type Me = {
 };
 
 /** ログインの応答。2 要素認証が要るときは、コードの確認の段階へ進む。 */
-export type LoginResponse = { step: 'done'; user: Me; recoveryCodesLeft: number | null } | { step: 'totp' };
+export type LoginResponse = { step: 'done'; user: Me; recoveryCodesLeft: number | null } | { step: 'totp' } | { step: 'enroll' };
+
+export type TwoFactorPolicy = 'Required' | 'Optional' | 'Disabled';
+
+export type Invitation = { token: string; expiresAt: string };
 
 export type Direction = 'both' | 'googleToPleasanter' | 'pleasanterToGoogle';
 export type DetectionMode = 'polling' | 'webhook';
@@ -71,6 +75,7 @@ export type AdminUser = {
   lastLoginAt: string | null;
   createdAt: string;
   totpEnabled: boolean;
+  invitationPending: boolean;
 };
 
 export type AuditEntry = {

@@ -5,21 +5,34 @@
   import type { LoginResponse, Me } from '../lib/types';
   import LanguageSelect from './LanguageSelect.svelte';
   import Notice from './Notice.svelte';
+  import TotpEnroll from './TotpEnroll.svelte';
 
-  let { notice = '', onsignedin }: { notice?: string; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
+  let {
+    notice = '',
+    initialStep = 'password',
+    onsignedin,
+  }: { notice?: string; initialStep?: 'password' | 'totp' | 'enroll'; onsignedin: (me: Me, recoveryCodesLeft: number | null) => void } = $props();
 
   let loginId = $state('');
   let password = $state('');
   let busy = $state(false);
   let error = $state('');
   // 2 要素認証の段階（パスワードは通っている）
-  let step = $state<'password' | 'totp' | 'recovery'>('password');
+  // 開いたときの段階だけを使う（招待の受け取りの直後は、2 要素の続きから始める）
+  // svelte-ignore state_referenced_locally
+  let step = $state<'password' | 'totp' | 'recovery' | 'enroll'>(initialStep);
   let code = $state('');
 
   function finish(value: LoginResponse): void {
     if (value.step === 'totp') {
       step = 'totp';
       code = '';
+      return;
+    }
+
+    if (value.step === 'enroll') {
+      // 2 要素が必須で、まだ登録していない。登録を済ませるまで、管理画面は使えない
+      step = 'enroll';
       return;
     }
 
@@ -73,7 +86,9 @@
     </div>
     {#if notice}<Notice kind="ok">{notice}</Notice>{/if}
     {#if error}<Notice>{error}</Notice>{/if}
-    {#if step !== 'password'}
+    {#if step === 'enroll'}
+      <TotpEnroll oncomplete={(user) => onsignedin(user, null)} oncancel={back} />
+    {:else if step !== 'password'}
       <form onsubmit={submitCode}>
         <h2>{t('totpLoginTitle')}</h2>
         <p class="hint">{step === 'recovery' ? t('recoveryLoginHint') : t('totpLoginHint')}</p>

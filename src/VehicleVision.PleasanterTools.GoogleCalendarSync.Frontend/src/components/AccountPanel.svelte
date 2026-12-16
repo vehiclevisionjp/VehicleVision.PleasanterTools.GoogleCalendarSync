@@ -57,7 +57,7 @@
     totpPassword = '';
     if (!result.ok) {
       totpBusy = false;
-      totpError = errorText(result);
+      totpError = result.status === 401 ? t('passwordRejected') : errorText(result);
       return;
     }
 
@@ -95,7 +95,7 @@
     totpBusy = false;
     totpPassword = '';
     if (!result.ok) {
-      totpError = errorText(result);
+      totpError = result.status === 401 ? t('passwordRejected') : errorText(result);
       return;
     }
 

@@ -79,15 +79,12 @@ public static class GoogleCalendarSyncApp
     private static void AddAdmin(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton(new AdminAuthOptions
-        {
-            SetupToken = configuration["Admin:SetupToken"],
-            SecureCookie = configuration.GetValue("Admin:SecureCookie", true),
-        });
+        services.AddSingleton(AdminAuthOptions.FromConfiguration(configuration));
         services.AddSingleton<ISecretCipher>(sp => new SecretCipherAdapter(sp.GetRequiredService<SecretProtector>()));
         services.AddSingleton(new PasswordHasher());
         services.AddSingleton(sp => new AdminUserStore(sp.GetRequiredService<IDbConnectionFactory>(), sp.GetRequiredService<ISecretCipher>(), sp.GetRequiredService<TimeProvider>(), AppId));
         services.AddSingleton(sp => new AdminSessionStore(sp.GetRequiredService<IDbConnectionFactory>(), sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new AdminInvitationStore(sp.GetRequiredService<IDbConnectionFactory>(), sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new AuditLogStore(sp.GetRequiredService<IDbConnectionFactory>()));
         services.AddSingleton(sp => new RateLimitStore(sp.GetRequiredService<IDbConnectionFactory>()));
         services.AddSingleton<AdminAuthService>();
