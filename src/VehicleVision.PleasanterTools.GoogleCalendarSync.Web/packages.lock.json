@@ -47,6 +47,12 @@
           "VehicleVision.PleasanterTools.Core.Security": "0.6.1"
         }
       },
+      "VehicleVision.PleasanterTools.SessionLink": {
+        "type": "Direct",
+        "requested": "[0.6.0, )",
+        "resolved": "0.6.0",
+        "contentHash": "BxTVnc7ynrLs8iSj+PD3mTN17HobTa7aPamBFddh1x0oWn1dKvqhtSWqI1SbmSh0fCMf1TJZZTSIbNRBNUk1FA=="
+      },
       "AWSSDK.Core": {
         "type": "Transitive",
         "resolved": "4.1.1.1",

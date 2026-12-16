@@ -77,6 +77,13 @@ https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 推移的依存（いずれも寛容ライセンス）: Otp.NET 1.4.1（MIT。TOTP）、Fido2・Fido2.Models 4.3.3・System.Formats.Cbor・NSec.Cryptography（MIT。Core.Web の依存。本ツールは使わない）、
 libsodium 1.0.20（ISC）、Microsoft.IdentityModel.*・Microsoft.Extensions.*・Microsoft.Bcl.*（MIT）
 
+Pleasanter のログイン（Pleasanter SSO）の本人確認・所属の判定（共通部品。Issue #88。参照日: 2026-12-16）:
+VehicleVision.PleasanterTools.SessionLink 0.6.0 — LGPL-3.0-or-later OR AGPL-3.0-or-later OR 商用（LicenseRef-PMC-Commercial）の 3 層（自社）
+https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
+NuGet では PackageLicenseFile で LICENSING.md を表示する（SPDX の式は持たない）。推移的依存は無い（packages.lock.json）。
+SessionLink の LICENSING.md の「VehicleVision.PleasanterTools の各ツール・各共通部品に組み込まれた場合」により、組み込み先（本ツール）と一体として扱う。
+本ツールの LICENSING.md の例外の節には、まだ SessionLink の部品が無い（正本は Template。Issue #88 の確認事項）。
+
 管理画面（Svelte。src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend）の依存 — npm。参照日 2026-12-14。いずれも寛容ライセンス（CalendarFeed の Frontend と同じ版）
 
   svelte 5.59.2 / MIT / https://github.com/sveltejs/svelte
