@@ -838,8 +838,8 @@
       },
       "VehicleVision.PleasanterTools.SessionLink": {
         "type": "Transitive",
-        "resolved": "0.4.0",
-        "contentHash": "Pv5FLYZOyg363UQom+JBv1qxQQ0Yc6VC/rGKAcTtYi64ayPrFGd47WjuceRX2vFbZ4Vu95ZaeksYK3MqKDfMRA=="
+        "resolved": "0.6.0",
+        "contentHash": "BxTVnc7ynrLs8iSj+PD3mTN17HobTa7aPamBFddh1x0oWn1dKvqhtSWqI1SbmSh0fCMf1TJZZTSIbNRBNUk1FA=="
       },
       "xunit.abstractions": {
         "type": "Transitive",
@@ -914,7 +914,7 @@
           "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.0, )",
           "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.0, )",
           "VehicleVision.PleasanterTools.GoogleCalendarSync.Google": "[0.1.0, )",
-          "VehicleVision.PleasanterTools.SessionLink": "[0.4.0, )"
+          "VehicleVision.PleasanterTools.SessionLink": "[0.6.0, )"
         }
       }
     }

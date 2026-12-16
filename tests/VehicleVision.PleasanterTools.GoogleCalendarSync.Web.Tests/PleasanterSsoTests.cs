@@ -121,6 +121,51 @@ public sealed class PleasanterSsoTests : AdminTestBase
     }
 
     [Fact]
+    public async Task 未ログインの理由は_Cookieが無くても401でも_同じ印not_logged_inにする()
+    {
+        // SessionLink 0.6.0 から、未ログインの FailureReason が None ではなく NoCookie（Cookie が無い）・Unauthorized（HTTP 401）になる。
+        // 本ツールは Status で判定し、どちらも従来と同じ「not-logged-in」の印にそろえる
+        var pleasanter = new FakePleasanter();
+        var (app, _) = await StartAsync(extraArgs: SsoArgs(), configure: b =>
+            b.Services.AddSingleton(sp => AdminAuthSettings.CreateVerification(sp, b.Configuration, pleasanter)));
+        var verification = app.Services.GetRequiredService<PleasanterSsoVerification>();
+
+        var noCookie = await verification.CheckAsync(new Microsoft.AspNetCore.Http.DefaultHttpContext(), CancellationToken.None);
+        Assert.Equal(PleasanterSsoCheckStatus.Unauthenticated, noCookie.Status);
+        Assert.Equal("not-logged-in", noCookie.Reason);
+        Assert.Empty(pleasanter.Requests);
+
+        var withCookie = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        withCookie.Request.Headers.Cookie = FakePleasanter.AuthCookie;
+        var unauthorized = await verification.CheckAsync(withCookie, CancellationToken.None);
+        Assert.Equal(PleasanterSsoCheckStatus.Unauthenticated, unauthorized.Status);
+        Assert.Equal("not-logged-in", unauthorized.Reason);
+        Assert.Contains(pleasanter.Requests, r => r.Path == "/api/users/get");
+    }
+
+    [Fact]
+    public async Task SessionLinkは未ログインの理由をNoCookieとUnauthorizedで返す()
+    {
+        // 本ツールが前提にする SessionLink 0.6.0 の値を確かめる（版を上げて値が変わったら、ここで気付く）
+        var options = AdminAuthSettings.ReadSso(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["GOOGLECALENDARSYNC_PLEASANTERSSO_ENABLED"] = "true",
+                ["GOOGLECALENDARSYNC_PLEASANTERSSO_INTERNALBASEURL"] = BaseUrl,
+                ["GOOGLECALENDARSYNC_PLEASANTERSSO_LOGINURL"] = "http://pleasanter.example.test/users/login",
+            }).Build());
+        using var client = new SessionLink.PleasanterSsoClient(AdminAuthSettings.CreateSessionLinkOptions(options, null)!, new FakePleasanter());
+
+        var noCookie = await client.VerifyAsync(Array.Empty<string>());
+        Assert.Equal(SessionLink.SessionCheck.NotLoggedIn, noCookie.Status);
+        Assert.Equal(SessionLink.SessionFailureReason.NoCookie, noCookie.FailureReason);
+
+        var unauthorized = await client.VerifyAsync([FakePleasanter.AuthCookie]);
+        Assert.Equal(SessionLink.SessionCheck.NotLoggedIn, unauthorized.Status);
+        Assert.Equal(SessionLink.SessionFailureReason.Unauthorized, unauthorized.FailureReason);
+    }
+
+    [Fact]
     public async Task 転送するのはPleasanterの認証Cookieだけ_本ツールのCookieとSessionGuidは送らない()
     {
         var (http, pleasanter, _) = await StartSsoAsync();

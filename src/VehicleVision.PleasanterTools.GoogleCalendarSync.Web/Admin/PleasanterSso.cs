@@ -48,7 +48,8 @@ public sealed record PleasanterSsoCheck(PleasanterSsoCheckStatus Status, int Ten
 /// ⚠️ <b>SessionLink に無い経路が 1 つだけ残る（Issue #88）。</b>利用者の API 利用が禁止で Pleasanter が 403 を返したとき
 /// （<see cref="SessionCheck.ApiUnavailable"/>）、本ツールの API キーが設定されていれば、Core.Web の
 /// <see cref="IPleasanterSessionVerifier"/>（Cookie で利用者 ID を得て、API キーで引き直す）で確かめる。
-/// SessionLink にこの経路が入ったら、ここは消す。
+/// SessionLink 0.6.0 は、この経路を入れず「API 利用が許可された利用者だけが本人確認できる」を前提として明記した（SessionLink #50・#61）。
+/// 本ツールは従来の挙動（API 利用が禁止の利用者も入れる）を保つため、ここを残す。
 /// </para>
 /// <para>Cookie の値と API キーはログへ出さない。</para>
 /// </remarks>
@@ -76,6 +77,8 @@ public sealed class PleasanterSsoVerification(
         switch (session.Status)
         {
             case SessionCheck.NotLoggedIn:
+                // SessionLink 0.6.0 から FailureReason は NoCookie（Cookie が無い）・Unauthorized（HTTP 401）になる。
+                // 判定は Status だけで行い、理由の印はどちらも従来どおり not-logged-in にそろえる
                 return PleasanterSsoCheck.Unauthenticated("not-logged-in");
             case SessionCheck.ApiUnavailable:
                 return await FallbackAsync(http, cancellationToken).ConfigureAwait(false);
