@@ -55,7 +55,7 @@ https://github.com/coverlet-coverage/coverlet/blob/master/LICENSE
 - KaTeX（markdownlint の推移的依存）— MIT: https://github.com/KaTeX/KaTeX/blob/main/LICENSE
 
 状態 DB と暗号（共通部品と DB ドライバ。Issue #26。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
-VehicleVision.PleasanterTools.Core.Data 0.6.0・VehicleVision.PleasanterTools.Core.Security 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。
+VehicleVision.PleasanterTools.Core.Data 0.6.1・VehicleVision.PleasanterTools.Core.Security 0.6.1 — 当社（AGPL-3.0-or-later と商用のデュアル。
 PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 Dapper 2.1.100（Apache-2.0）、FluentMigrator 8.0.1 とそのランナー（Apache-2.0）、
@@ -66,13 +66,13 @@ Microsoft.Bcl.Cryptography・Microsoft.Extensions.*・System.* の Microsoft の
 MIT・BSD・Apache-2.0 ではないため、頒布先に守っていただく条件を LICENSING.md の「例外: Microsoft.Data.SqlClient.SNI.runtime」に書いた。
 
 メール送信（共通部品。失敗の通知。Issue #44。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
-VehicleVision.PleasanterTools.Core.Mail 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
+VehicleVision.PleasanterTools.Core.Mail 0.6.1 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 推移的依存（いずれも寛容ライセンス）: MailKit 5.0.0・MimeKit 4.x・BouncyCastle.Cryptography 2.x（MIT）、AWSSDK.SimpleEmailV2・AWSSDK.Core・AWSSDK.Extensions.Numerics（Apache-2.0）、
 Azure.Communication.Email・Azure.Core・Azure.Identity・System.ClientModel・Microsoft.Identity.Client（MIT）ほか Microsoft.Extensions.*・System.* の MIT のパッケージ
 
 管理者の認証（共通部品。パスワードのハッシュ・TOTP・復旧コード。Issue #58。参照日: 2026-12-14。ライセンスは NuGet の nuspec の license 式で確認）:
-VehicleVision.PleasanterTools.Core.Web 0.6.0 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
+VehicleVision.PleasanterTools.Core.Web 0.6.1 — 当社（AGPL-3.0-or-later と商用のデュアル。PleasanterTools 内の組み込みは、呼び出し元と一体として扱う。LICENSING.md を参照）
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.Core
 推移的依存（いずれも寛容ライセンス）: Otp.NET 1.4.1（MIT。TOTP）、Fido2・Fido2.Models 4.3.3・System.Formats.Cbor・NSec.Cryptography（MIT。Core.Web の依存。本ツールは使わない）、
 libsodium 1.0.20（ISC）、Microsoft.IdentityModel.*・Microsoft.Extensions.*・Microsoft.Bcl.*（MIT）
