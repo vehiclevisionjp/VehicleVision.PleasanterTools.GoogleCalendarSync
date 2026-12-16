@@ -14,6 +14,7 @@
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Data\VehicleVision.PleasanterTools.GoogleCalendarSync.Data.csproj" />
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Google\VehicleVision.PleasanterTools.GoogleCalendarSync.Google.csproj" />
+    <InternalsVisibleTo Include="VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Tests" />
   </ItemGroup>
 
   <!-- 管理画面（npm で組み立てた wwwroot/admin）が無いまま公開すると、画面の無い配布物になる -->
