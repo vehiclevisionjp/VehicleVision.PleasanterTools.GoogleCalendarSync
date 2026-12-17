@@ -82,7 +82,7 @@ VehicleVision.PleasanterTools.SessionLink 0.6.0 — LGPL-3.0-or-later OR AGPL-3.
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.SessionLink
 NuGet では PackageLicenseFile で LICENSING.md を表示する（SPDX の式は持たない）。推移的依存は無い（packages.lock.json）。
 SessionLink の LICENSING.md の「VehicleVision.PleasanterTools の各ツール・各共通部品に組み込まれた場合」により、組み込み先（本ツール）と一体として扱う。
-本ツールの LICENSING.md の例外の節には、まだ SessionLink の部品が無い（正本は Template。Issue #88 の確認事項）。
+本ツール側の条件は、LICENSING.md の「例外: 当社の共通部品 SessionLink」（正本は Template の `sessionlink` の部品。Issue #90）。
 
 管理画面（Svelte。src/VehicleVision.PleasanterTools.GoogleCalendarSync.Frontend）の依存 — npm。参照日 2026-12-14。いずれも寛容ライセンス（CalendarFeed の Frontend と同じ版）
 
