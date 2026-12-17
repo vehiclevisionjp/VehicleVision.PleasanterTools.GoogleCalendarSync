@@ -214,6 +214,7 @@ export const es: Record<MessageKey, string> = {
   ssoDisabled: 'Esta cuenta está desactivada.',
   ssoLocked: 'El inicio de sesión no está disponible temporalmente. Inténtelo más tarde.',
   ssoUpstream: 'No se pudo contactar con Pleasanter. Inténtelo más tarde.',
+  ssoApiUnavailable: 'Pleasanter no permite el uso de la API para su cuenta. Pida a un administrador que lo permita.',
   ssoSetupRequired: 'Cree el primer administrador con una contraseña.',
   samlButton: 'Iniciar sesión con SAML',
   samlInvalid: 'No se pudo aceptar el inicio de sesión SAML. Inténtelo de nuevo y, si continúa, contacte con un administrador.',

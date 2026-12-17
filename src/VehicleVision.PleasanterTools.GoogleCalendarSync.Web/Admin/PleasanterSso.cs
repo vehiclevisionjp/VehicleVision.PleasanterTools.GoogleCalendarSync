@@ -1,7 +1,5 @@
 using VehicleVision.PleasanterTools.Core.Data;
-using VehicleVision.PleasanterTools.Core.Web;
 using VehicleVision.PleasanterTools.SessionLink;
-using PleasanterSsoOptions = VehicleVision.PleasanterTools.Core.Web.PleasanterSsoOptions;
 
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Admin;
 
@@ -44,21 +42,14 @@ public sealed record PleasanterSsoCheck(PleasanterSsoCheckStatus Status, int Ten
 /// 本人確認・Cookie の選別・所属の取得と判定は SessionLink（<see cref="PleasanterSsoClient"/>・<see cref="LoginAccessEvaluator"/>）に任せる。
 /// </summary>
 /// <remarks>
-/// <para>
-/// ⚠️ <b>SessionLink に無い経路が 1 つだけ残る（Issue #88）。</b>利用者の API 利用が禁止で Pleasanter が 403 を返したとき
-/// （<see cref="SessionCheck.ApiUnavailable"/>）、本ツールの API キーが設定されていれば、Core.Web の
-/// <see cref="IPleasanterSessionVerifier"/>（Cookie で利用者 ID を得て、API キーで引き直す）で確かめる。
-/// SessionLink 0.6.0 は、この経路を入れず「API 利用が許可された利用者だけが本人確認できる」を前提として明記した（SessionLink #50・#61）。
-/// 本ツールは従来の挙動（API 利用が禁止の利用者も入れる）を保つため、ここを残す。
-/// </para>
-/// <para>Cookie の値と API キーはログへ出さない。</para>
+/// 利用者の API 利用が禁止で Pleasanter が 403 を返したとき（<see cref="SessionCheck.ApiUnavailable"/>）は確かめられず、ログインできない
+/// （API キーでの代行は廃止。Issue #98）。理由の印は <c>api-unavailable</c>。管理者へ API 利用の許可を依頼する。
+/// Cookie の値はログへ出さない。
 /// </remarks>
 public sealed class PleasanterSsoVerification(
-    PleasanterSsoOptions options,
+    PleasanterSsoAdminSettings settings,
     PleasanterSsoClient? client,
     LoginAccessRules accessRules,
-    bool apiKeyFallbackConfigured,
-    IPleasanterSessionVerifier fallbackVerifier,
     ILogger<PleasanterSsoVerification> logger) : IDisposable
 {
     /// <summary>SessionLink の問い合わせの接続を閉じる。</summary>
@@ -67,7 +58,7 @@ public sealed class PleasanterSsoVerification(
     /// <summary>要求の Cookie で Pleasanter に本人を聞き、所属の許可を判定する。</summary>
     public async Task<PleasanterSsoCheck> CheckAsync(HttpContext http, CancellationToken cancellationToken)
     {
-        if (!options.Enabled || client is null)
+        if (!settings.Enabled || client is null)
         {
             return PleasanterSsoCheck.Error("disabled");
         }
@@ -81,7 +72,8 @@ public sealed class PleasanterSsoVerification(
                 // 判定は Status だけで行い、理由の印はどちらも従来どおり not-logged-in にそろえる
                 return PleasanterSsoCheck.Unauthenticated("not-logged-in");
             case SessionCheck.ApiUnavailable:
-                return await FallbackAsync(http, cancellationToken).ConfigureAwait(false);
+                // 利用者の API 利用が禁止（403）。確かめられないので、ログインさせない
+                return Logged(PleasanterSsoCheck.Error("api-unavailable"));
             case SessionCheck.Failed:
                 return Logged(PleasanterSsoCheck.Error("verify-" + Code(session.FailureReason)));
         }
@@ -114,27 +106,6 @@ public sealed class PleasanterSsoVerification(
             default:
                 return Logged(PleasanterSsoCheck.Error("membership-failed"));
         }
-    }
-
-    /// <summary>API 利用が禁止の利用者。本ツールの API キーがあれば Core.Web の代わりの経路で確かめる（SessionLink に無い経路）。</summary>
-    private async Task<PleasanterSsoCheck> FallbackAsync(HttpContext http, CancellationToken cancellationToken)
-    {
-        if (!apiKeyFallbackConfigured)
-        {
-            return Logged(PleasanterSsoCheck.Error("api-unavailable"));
-        }
-
-        logger.LogInformation("Pleasanter が利用者の API 利用を許していないため、本ツールの API キーで本人を確かめます。");
-        var result = await fallbackVerifier.VerifyAsync(http.Request.Headers.Cookie, options, cancellationToken).ConfigureAwait(false);
-        var reason = "fallback-" + result.Reason;
-        return result.Status switch
-        {
-            PleasanterSessionStatus.Authenticated when result.Identity is { } identity =>
-                PleasanterSsoCheck.Authenticated(identity.TenantId, identity.UserId, identity.LoginId),
-            PleasanterSessionStatus.Unauthenticated => PleasanterSsoCheck.Unauthenticated(reason),
-            PleasanterSessionStatus.NotAllowed => Logged(PleasanterSsoCheck.NotAllowed(reason)),
-            _ => Logged(PleasanterSsoCheck.Error(reason)),
-        };
     }
 
     private PleasanterSsoCheck Logged(PleasanterSsoCheck check)
@@ -180,7 +151,7 @@ public enum PleasanterSsoRevalidation
 /// ⚠️ <b>問い合わせられなかったときにセッションを延ばさない。</b>
 /// </summary>
 public sealed class PleasanterSsoSessionRevalidator(
-    PleasanterSsoOptions options,
+    PleasanterSsoAdminSettings settings,
     PleasanterSsoVerification verification,
     AdminSessionStore sessions,
     TimeProvider time,
@@ -206,7 +177,7 @@ public sealed class PleasanterSsoSessionRevalidator(
 
     private async Task<PleasanterSsoRevalidation> CheckAsync(HttpContext http, string sessionId, PleasanterSsoKeys keys, CancellationToken cancellationToken)
     {
-        if (!options.Enabled)
+        if (!settings.Enabled)
         {
             // 確かめる手段が無いセッションは残さない。機能を止めたら、それで入った人も落とす
             logger.LogInformation("Pleasanter のログインが無効になったため、それで入ったセッションを終了します。");
@@ -214,7 +185,7 @@ public sealed class PleasanterSsoSessionRevalidator(
         }
 
         var now = time.GetUtcNow();
-        if (now - keys.VerifiedAt < options.RevalidateInterval)
+        if (now - keys.VerifiedAt < settings.RevalidateInterval)
         {
             return PleasanterSsoRevalidation.Valid;
         }
@@ -275,7 +246,7 @@ public static class PleasanterSsoEndpoints
     private static async Task<IResult> CheckAsync(
         HttpContext http,
         PleasanterSsoCheckRequest request,
-        PleasanterSsoOptions options,
+        PleasanterSsoAdminSettings settings,
         PleasanterSsoVerification verification,
         ExternalSignIn external,
         AdminAuthService auth,
@@ -291,7 +262,7 @@ public static class PleasanterSsoEndpoints
             return Results.Json(new { error = "他のサイトからの要求は受け付けません。" }, statusCode: StatusCodes.Status403Forbidden);
         }
 
-        if (!options.Enabled)
+        if (!settings.Enabled)
         {
             return Results.NotFound();
         }
@@ -311,20 +282,24 @@ public static class PleasanterSsoEndpoints
             case PleasanterSsoCheckStatus.NotAllowed:
                 await auth.AuditAsync("login.pleasanter", false, 403, null, null, null, $"not-allowed:{verified.Reason}", ip, ct).ConfigureAwait(false);
                 return Results.Json(new { code = "not-allowed" }, statusCode: StatusCodes.Status403Forbidden);
+            case PleasanterSsoCheckStatus.UpstreamError when verified.Reason is "api-unavailable" or "membership-api-unavailable":
+                // 利用者の API 利用が禁止。再試行では直らないので、画面は管理者への依頼を案内する
+                await auth.AuditAsync("login.pleasanter", false, 403, null, null, null, $"api-unavailable:{verified.Reason}", ip, ct).ConfigureAwait(false);
+                return Results.Json(new { code = "api-unavailable" }, statusCode: StatusCodes.Status403Forbidden);
             case PleasanterSsoCheckStatus.UpstreamError:
                 await auth.AuditAsync("login.pleasanter", false, 503, null, null, null, $"upstream-error:{verified.Reason}", ip, ct).ConfigureAwait(false);
                 return Results.Json(new { code = "upstream-error" }, statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var register = options.UnknownUser == PleasanterSsoUnknownUserPolicy.Register;
-        if (register && !options.HasMembershipRestriction)
+        var register = settings.UnknownUser == PleasanterSsoUnknownUserPolicy.Register;
+        if (register && !settings.HasMembershipRestriction)
         {
             // 許可する所属を決めないまま自動登録すると、Pleasanter の全利用者が入れてしまう
             await auth.AuditAsync("login.pleasanter", false, 403, null, null, null, "membership-not-configured", ip, ct).ConfigureAwait(false);
             return Results.Json(new { code = "not-allowed" }, statusCode: StatusCodes.Status403Forbidden);
         }
 
-        var resolved = await external.ResolveAsync(verified.LoginId, register, options.RegisterRole, ct).ConfigureAwait(false);
+        var resolved = await external.ResolveAsync(verified.LoginId, register, settings.RegisterRole, ct).ConfigureAwait(false);
         switch (resolved.Outcome)
         {
             case ExternalResolveOutcome.SetupRequired:

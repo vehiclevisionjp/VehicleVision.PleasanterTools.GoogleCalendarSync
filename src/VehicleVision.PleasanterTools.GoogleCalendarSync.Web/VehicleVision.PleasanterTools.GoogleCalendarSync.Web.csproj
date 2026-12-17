@@ -12,7 +12,7 @@
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Mail" Version="0.6.1" />
     <PackageReference Include="VehicleVision.PleasanterTools.Core.Web" Version="0.6.1" />
     <!-- Pleasanter SSO の本人確認・Cookie の選別・所属の判定(Issue #88)。当社の共通部品(LGPL/AGPL/商用の 3 層) -->
-    <PackageReference Include="VehicleVision.PleasanterTools.SessionLink" Version="0.6.0" />
+    <PackageReference Include="VehicleVision.PleasanterTools.SessionLink" Version="0.7.0" />
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Core\VehicleVision.PleasanterTools.GoogleCalendarSync.Core.csproj" />
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Data\VehicleVision.PleasanterTools.GoogleCalendarSync.Data.csproj" />
     <ProjectReference Include="..\VehicleVision.PleasanterTools.GoogleCalendarSync.Google\VehicleVision.PleasanterTools.GoogleCalendarSync.Google.csproj" />

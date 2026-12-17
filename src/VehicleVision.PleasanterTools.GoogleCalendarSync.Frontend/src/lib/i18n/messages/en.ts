@@ -223,6 +223,7 @@ export const en: Record<MessageKey, string> = {
   ssoDisabled: 'This account has been disabled.',
   ssoLocked: 'Sign-in is temporarily unavailable. Try again later.',
   ssoUpstream: 'Pleasanter could not be reached. Try again later.',
+  ssoApiUnavailable: 'Pleasanter does not allow API use for your account. Ask an administrator to allow API use.',
   ssoSetupRequired: 'Create the first administrator with a password.',
   samlButton: 'Sign in with SAML',
   samlInvalid: 'The SAML sign-in could not be accepted. Try again, and contact an administrator if it continues.',

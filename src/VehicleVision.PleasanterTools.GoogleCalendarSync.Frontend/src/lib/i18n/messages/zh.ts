@@ -214,6 +214,7 @@ export const zh: Record<MessageKey, string> = {
   ssoDisabled: '此账号已被禁用。',
   ssoLocked: '暂时无法登录。请稍后再试。',
   ssoUpstream: '无法连接 Pleasanter。请稍后再试。',
+  ssoApiUnavailable: 'Pleasanter 未允许您的账户使用 API。请联系管理员允许使用 API。',
   ssoSetupRequired: '请使用密码创建第一位管理员。',
   samlButton: '使用 SAML 登录',
   samlInvalid: '无法接受 SAML 登录。请重试,如果仍然失败请联系管理员。',

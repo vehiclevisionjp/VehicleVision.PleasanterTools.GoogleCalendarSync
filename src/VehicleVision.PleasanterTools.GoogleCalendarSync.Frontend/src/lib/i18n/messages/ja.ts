@@ -225,6 +225,7 @@ export const ja = {
   ssoDisabled: 'このアカウントは無効にされています。',
   ssoLocked: 'ログインが一時的にできません。しばらくしてからやり直してください。',
   ssoUpstream: 'Pleasanter に確かめられませんでした。しばらくしてからやり直してください。',
+  ssoApiUnavailable: 'Pleasanter で API の利用が許可されていないため、ログインできません。管理者へ API 利用の許可を依頼してください。',
   ssoSetupRequired: '最初の管理者は、パスワードで作成してください。',
   samlButton: 'SAML でログイン',
   samlInvalid: 'SAML でのログインを受け付けられませんでした。もう一度やり直してください。続く場合は管理者に連絡してください。',

@@ -5,8 +5,8 @@ using System.Text.Json;
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Tests;
 
 /// <summary>
-/// Pleasanter の API の疑似応答（SessionLink と Core.Web の本人確認が呼ぶ分だけ）。受けた要求（パス・Cookie・本文）を記録する。
-/// 応答の形は、SessionLink の利用マニュアルと Core.Web の実装が前提にしている形に合わせる。
+/// Pleasanter の API の疑似応答（SessionLink の本人確認が呼ぶ分だけ）。受けた要求（パス・Cookie・本文）を記録する。
+/// 応答の形は、SessionLink の利用マニュアルが前提にしている形に合わせる。
 /// </summary>
 public sealed class FakePleasanter : HttpMessageHandler
 {
@@ -28,9 +28,6 @@ public sealed class FakePleasanter : HttpMessageHandler
         /// <summary>200 で HTML を返す（ログイン画面など）。</summary>
         Html,
     }
-
-    /// <summary>本ツールの API キーとして受け付ける値（試験用の値）。</summary>
-    public const string ApiKey = "test-api-key-for-fake-pleasanter";
 
     /// <summary>試験が送る Pleasanter の認証 Cookie。</summary>
     public const string AuthCookie = ".AspNetCore.Cookies=pl-auth-value";
@@ -123,14 +120,6 @@ public sealed class FakePleasanter : HttpMessageHandler
                 return signedIn
                     ? Json(new { StatusCode = 200, Response = new { UserId } })
                     : Status(HttpStatusCode.Unauthorized);
-        }
-
-        if (path == $"/api/users/{UserId}/get")
-        {
-            // API キーで引く経路（cookie は送られない前提）
-            return body.Contains(ApiKey, StringComparison.Ordinal) && cookie is null
-                ? Json(Rows(UserRow()))
-                : Status(HttpStatusCode.Unauthorized);
         }
 
         return Status(HttpStatusCode.NotFound);

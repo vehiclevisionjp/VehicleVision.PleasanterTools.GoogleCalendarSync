@@ -49,9 +49,9 @@
       },
       "VehicleVision.PleasanterTools.SessionLink": {
         "type": "Direct",
-        "requested": "[0.6.0, )",
-        "resolved": "0.6.0",
-        "contentHash": "BxTVnc7ynrLs8iSj+PD3mTN17HobTa7aPamBFddh1x0oWn1dKvqhtSWqI1SbmSh0fCMf1TJZZTSIbNRBNUk1FA=="
+        "requested": "[0.7.0, )",
+        "resolved": "0.7.0",
+        "contentHash": "Mtz6JLH5+YWNRosGaZcsrKB9fPrtgZsuXxKPuA6wsf+GLEBLz9yozycqUbStVWixcJjoWsJ8IRkFkbz+5uV7iw=="
       },
       "AWSSDK.Core": {
         "type": "Transitive",
