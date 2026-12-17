@@ -1,3 +1,4 @@
+using VehicleVision.PleasanterTools.SessionLink;
 using VehicleVision.PleasanterTools.Core.Web;
 using VehicleVision.PleasanterTools.Core.Data;
 
@@ -55,7 +56,7 @@ public static class AdminEndpoints
     public static void Map(WebApplication app)
     {
         var auth = app.MapGroup("/api/auth");
-        auth.MapGet("/status", async (HttpContext context, AdminAuthService service, AdminAuthOptions options, PleasanterSsoOptions sso, SamlOptions saml, CancellationToken ct) =>
+        auth.MapGet("/status", async (HttpContext context, AdminAuthService service, AdminAuthOptions options, PleasanterSsoAdminSettings sso, SamlOptions saml, CancellationToken ct) =>
             Results.Json(new
             {
                 needsSetup = await service.NeedsSetupAsync(ct),

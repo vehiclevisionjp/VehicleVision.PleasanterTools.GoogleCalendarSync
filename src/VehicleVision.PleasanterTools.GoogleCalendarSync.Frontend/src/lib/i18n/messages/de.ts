@@ -214,6 +214,7 @@ export const de: Record<MessageKey, string> = {
   ssoDisabled: 'Dieses Konto wurde deaktiviert.',
   ssoLocked: 'Die Anmeldung ist vorübergehend nicht möglich. Versuchen Sie es später erneut.',
   ssoUpstream: 'Pleasanter ist nicht erreichbar. Versuchen Sie es später erneut.',
+  ssoApiUnavailable: 'Pleasanter erlaubt Ihrem Konto die API-Nutzung nicht. Bitten Sie die Administration, die API-Nutzung zu erlauben.',
   ssoSetupRequired: 'Erstellen Sie den ersten Administrator mit einem Passwort.',
   samlButton: 'Mit SAML anmelden',
   samlInvalid: 'Die SAML-Anmeldung konnte nicht angenommen werden. Versuchen Sie es erneut und wenden Sie sich bei weiteren Problemen an einen Administrator.',

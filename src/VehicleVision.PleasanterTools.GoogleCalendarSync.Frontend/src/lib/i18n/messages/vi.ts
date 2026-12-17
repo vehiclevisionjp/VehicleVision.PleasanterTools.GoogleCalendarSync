@@ -214,6 +214,7 @@ export const vi: Record<MessageKey, string> = {
   ssoDisabled: 'Tài khoản này đã bị vô hiệu hóa.',
   ssoLocked: 'Tạm thời không thể đăng nhập. Hãy thử lại sau.',
   ssoUpstream: 'Không thể kết nối Pleasanter. Hãy thử lại sau.',
+  ssoApiUnavailable: 'Pleasanter không cho phép tài khoản của bạn dùng API. Hãy nhờ quản trị viên cho phép dùng API.',
   ssoSetupRequired: 'Hãy tạo quản trị viên đầu tiên bằng mật khẩu.',
   samlButton: 'Đăng nhập bằng SAML',
   samlInvalid: 'Không thể chấp nhận đăng nhập SAML. Hãy thử lại, nếu vẫn lỗi hãy liên hệ quản trị viên.',

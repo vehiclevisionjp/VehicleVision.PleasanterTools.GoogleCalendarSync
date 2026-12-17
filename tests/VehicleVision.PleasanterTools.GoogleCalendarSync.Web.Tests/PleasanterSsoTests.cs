@@ -4,13 +4,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Admin;
-using CoreVerifier = VehicleVision.PleasanterTools.Core.Web.PleasanterSessionVerifier;
 
 namespace VehicleVision.PleasanterTools.GoogleCalendarSync.Web.Tests;
 
 /// <summary>
 /// Pleasanter のログインで入る方式（Issue #78。本人確認は SessionLink、Issue #88）。
-/// 本人確認は本物の SessionLink（と、API 利用が禁止のときの Core.Web）を通し、Pleasanter の応答だけを疑似にする。
+/// 本人確認は本物の SessionLink を通し、Pleasanter の応答だけを疑似にする。
 /// </summary>
 public sealed class PleasanterSsoTests : AdminTestBase
 {
@@ -29,6 +28,7 @@ public sealed class PleasanterSsoTests : AdminTestBase
     [
         "--GOOGLECALENDARSYNC_PLEASANTERSSO_ENABLED=true",
         $"--GOOGLECALENDARSYNC_PLEASANTERSSO_INTERNALBASEURL={BaseUrl}",
+        "--GOOGLECALENDARSYNC_PLEASANTERSSO_ALLOWINTERNALHTTP=true",
         "--GOOGLECALENDARSYNC_PLEASANTERSSO_LOGINURL=http://pleasanter.example.test/users/login",
         .. more,
     ];
@@ -41,8 +41,6 @@ public sealed class PleasanterSsoTests : AdminTestBase
         {
             b.Services.AddSingleton<TimeProvider>(clock);
             b.Services.AddSingleton(sp => AdminAuthSettings.CreateVerification(sp, b.Configuration, pleasanter));
-            // SessionLink に無い経路（API 利用が禁止）で使う Core.Web の問い合わせも、同じ疑似の Pleasanter へ向ける
-            b.Services.AddHttpClient(CoreVerifier.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => pleasanter);
         });
         return (http, pleasanter, clock);
     }
@@ -123,7 +121,7 @@ public sealed class PleasanterSsoTests : AdminTestBase
     [Fact]
     public async Task 未ログインの理由は_Cookieが無くても401でも_同じ印not_logged_inにする()
     {
-        // SessionLink 0.6.0 から、未ログインの FailureReason が None ではなく NoCookie（Cookie が無い）・Unauthorized（HTTP 401）になる。
+        // SessionLink 0.7.0 から、未ログインの FailureReason が None ではなく NoCookie（Cookie が無い）・Unauthorized（HTTP 401）になる。
         // 本ツールは Status で判定し、どちらも従来と同じ「not-logged-in」の印にそろえる
         var pleasanter = new FakePleasanter();
         var (app, _) = await StartAsync(extraArgs: SsoArgs(), configure: b =>
@@ -146,15 +144,16 @@ public sealed class PleasanterSsoTests : AdminTestBase
     [Fact]
     public async Task SessionLinkは未ログインの理由をNoCookieとUnauthorizedで返す()
     {
-        // 本ツールが前提にする SessionLink 0.6.0 の値を確かめる（版を上げて値が変わったら、ここで気付く）
-        var options = AdminAuthSettings.ReadSso(new ConfigurationBuilder()
+        // 本ツールが前提にする SessionLink 0.7.0 の値を確かめる（版を上げて値が変わったら、ここで気付く）
+        var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_ENABLED"] = "true",
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_INTERNALBASEURL"] = BaseUrl,
+                ["GOOGLECALENDARSYNC_PLEASANTERSSO_ALLOWINTERNALHTTP"] = "true",
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_LOGINURL"] = "http://pleasanter.example.test/users/login",
-            }).Build());
-        using var client = new SessionLink.PleasanterSsoClient(AdminAuthSettings.CreateSessionLinkOptions(options, null)!, new FakePleasanter());
+            }).Build();
+        using var client = new SessionLink.PleasanterSsoClient(AdminAuthSettings.ReadSessionLinkOptions(configuration, AdminAuthSettings.ReadSso(configuration))!, new FakePleasanter());
 
         var noCookie = await client.VerifyAsync(Array.Empty<string>());
         Assert.Equal(SessionLink.SessionCheck.NotLoggedIn, noCookie.Status);
@@ -290,27 +289,19 @@ public sealed class PleasanterSsoTests : AdminTestBase
     }
 
     [Fact]
-    public async Task API利用が禁止の人は_APIキーが無ければ503_あれば代わりの経路で入れる()
+    public async Task API利用が禁止の人は_ログインできず_管理者へ依頼する案内の印になる()
     {
         var (http, pleasanter, _) = await StartSsoAsync();
         await SetupAndLoginAsync(http);
         pleasanter.SignIn("admin");
         pleasanter.State = FakePleasanter.Mode.ApiDisabled;
-        var noKey = await CheckAsync(http);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, noKey.StatusCode);
-        Assert.Equal("upstream-error", await CodeOf(noKey));
-
-        var (keyed, pleasanter2, _) = await StartSsoAsync(SsoArgs(
-            $"--GOOGLECALENDARSYNC_PLEASANTERSSO_APIKEY={FakePleasanter.ApiKey}",
-            $"--Pleasanter:BaseUrl={BaseUrl}"));
-        // 同じ DB なので、管理者は作成済み
-        pleasanter2.SignIn("admin");
-        pleasanter2.State = FakePleasanter.Mode.ApiDisabled;
-        pleasanter2.ClearRequests();
-        Assert.Equal("signedIn", await StatusOf(await CheckAsync(keyed)));
-        // API キーで引く問い合わせには、Cookie を載せない
-        var byKey = Assert.Single(pleasanter2.Requests, r => r.Path == "/api/users/7/get");
-        Assert.Null(byKey.Cookie);
+        pleasanter.ClearRequests();
+        var response = await CheckAsync(http);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("api-unavailable", await CodeOf(response));
+        Assert.Null(CookieOf(response));
+        // API キーによる代わりの確認はしない（本人確認の 1 回だけ）
+        Assert.Single(pleasanter.Requests);
     }
 
     [Fact]
@@ -366,6 +357,8 @@ public sealed class PleasanterSsoTests : AdminTestBase
     {
         await Assert.ThrowsAsync<InvalidOperationException>(() => StartSsoAsync(SsoArgs("--GOOGLECALENDARSYNC_PLEASANTERSSO_UNKNOWNUSER=Register", "--GOOGLECALENDARSYNC_PLEASANTERSSO_REGISTERROLE=Administrator")));
         await Assert.ThrowsAsync<InvalidOperationException>(() => StartSsoAsync(["--GOOGLECALENDARSYNC_PLEASANTERSSO_ENABLED=true"]));
+        // http の内部 URL には ALLOWINTERNALHTTP=true が要る
+        await Assert.ThrowsAsync<InvalidOperationException>(() => StartSsoAsync(["--GOOGLECALENDARSYNC_PLEASANTERSSO_ENABLED=true", $"--GOOGLECALENDARSYNC_PLEASANTERSSO_INTERNALBASEURL={BaseUrl}", "--GOOGLECALENDARSYNC_PLEASANTERSSO_LOGINURL=/users/login"]));
         await Assert.ThrowsAsync<InvalidOperationException>(() => StartSsoAsync(SsoArgs("--GOOGLECALENDARSYNC_PLEASANTERSSO_REVALIDATEMINUTES=0")));
         // 本ツールの Cookie と重なる名前は送らせない
         await Assert.ThrowsAsync<InvalidOperationException>(() => StartSsoAsync(SsoArgs("--GOOGLECALENDARSYNC_PLEASANTERSSO_COOKIENAMES=gcsync_session")));
@@ -413,9 +406,9 @@ public sealed class PleasanterSsoTests : AdminTestBase
     }
 
     [Fact]
-    public void 設定はSessionLinkの設定へ移る()
+    public void 設定はSessionLinkで読む()
     {
-        var options = AdminAuthSettings.ReadSso(new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+        var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_ENABLED"] = "true",
@@ -424,9 +417,10 @@ public sealed class PleasanterSsoTests : AdminTestBase
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_TIMEOUTSECONDS"] = "7",
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_ALLOWEDDEPTIDS"] = "3,4",
                 ["GOOGLECALENDARSYNC_PLEASANTERSSO_ALLOWEDGROUPIDS"] = "10",
-            }).Build());
+            }).Build();
+        var settings = AdminAuthSettings.ReadSso(configuration);
 
-        var link = AdminAuthSettings.CreateSessionLinkOptions(options, rawCookieNames: null)!;
+        var link = AdminAuthSettings.ReadSessionLinkOptions(configuration, settings)!;
         Assert.Equal(new Uri("https://pleasanter.internal.test/sub/"), link.BaseUrl);
         Assert.Equal(".AspNetCore.Cookies", link.CookieName);
         Assert.Empty(link.AdditionalCookieNames);
@@ -434,13 +428,14 @@ public sealed class PleasanterSsoTests : AdminTestBase
         Assert.False(link.AllowInternalHttp);
         Assert.Equal(TimeSpan.FromSeconds(7), link.Timeout);
 
-        var rules = AdminAuthSettings.CreateAccessRules(options);
+        var rules = settings.ToLoginAccessRules();
         Assert.Equal(new long[] { 3, 4 }, rules.Allow.Depts);
         Assert.Equal(new long[] { 10 }, rules.Allow.Groups);
         Assert.True(rules.Deny.IsEmpty);
 
-        var disabled = AdminAuthSettings.ReadSso(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
-        Assert.Null(AdminAuthSettings.CreateSessionLinkOptions(disabled, null));
-        Assert.True(AdminAuthSettings.CreateAccessRules(disabled).IsEmpty);
+        var empty = new ConfigurationBuilder().Build();
+        var disabled = AdminAuthSettings.ReadSso(empty);
+        Assert.Null(AdminAuthSettings.ReadSessionLinkOptions(empty, disabled));
+        Assert.True(disabled.ToLoginAccessRules().IsEmpty);
     }
 }

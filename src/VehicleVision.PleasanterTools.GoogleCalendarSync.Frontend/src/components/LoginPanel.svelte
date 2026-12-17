@@ -73,6 +73,7 @@
     disabled: 'ssoDisabled',
     locked: 'ssoLocked',
     'upstream-error': 'ssoUpstream',
+    'api-unavailable': 'ssoApiUnavailable',
     'setup-required': 'ssoSetupRequired',
   };
   let ssoWaiting = $state(false);

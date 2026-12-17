@@ -214,6 +214,7 @@ export const ko: Record<MessageKey, string> = {
   ssoDisabled: '이 계정은 비활성화되었습니다.',
   ssoLocked: '일시적으로 로그인할 수 없습니다. 잠시 후 다시 시도하세요.',
   ssoUpstream: 'Pleasanter에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
+  ssoApiUnavailable: 'Pleasanter에서 계정의 API 사용이 허용되지 않았습니다. 관리자에게 API 사용 허가를 요청하세요.',
   ssoSetupRequired: '첫 관리자는 비밀번호로 만드세요.',
   samlButton: 'SAML로 로그인',
   samlInvalid: 'SAML 로그인을 처리하지 못했습니다. 다시 시도하고, 계속되면 관리자에게 문의하세요.',
