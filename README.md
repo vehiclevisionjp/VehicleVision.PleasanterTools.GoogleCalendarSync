@@ -39,6 +39,14 @@ dotnet run --project src/VehicleVision.PleasanterTools.GoogleCalendarSync.Cli --
 
 開発者向けの説明は [開発ガイド](_documents/開発ガイド.md) と [開発運用](_documents/開発運用.md) を参照してください。
 
+### Pleasanter の API キーとログイン条件
+
+- **カレンダーの同期**。同期設定ごとに登録した Pleasanter の API キーを使います。
+  キーの持ち主には、対象サイトの読み取り（Read）や、同期の向きに応じて必要な書き込み権限を付けます。
+- **管理画面の Pleasanter ログイン**。SessionLink が利用者本人の Cookie で `POST /api/users/get` を呼び、本人情報を読み取ります。
+  利用者本人の API キーの発行は不要です。Pleasanter ですでに API を使える利用者に、個別の「API の利用を許可」を追加する必要もありません。
+  利用者の API 呼び出しが禁止されていると、読み取りでも `403` になり、この方式ではログインできません。
+
 ## ライセンス
 
 既定は **AGPL-3.0-or-later と商用ライセンスのデュアルライセンス**です。詳細は [ライセンスについて](LICENSING.md) を参照してください。
