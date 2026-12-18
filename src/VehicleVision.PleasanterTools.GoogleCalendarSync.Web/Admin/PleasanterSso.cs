@@ -50,7 +50,12 @@ public sealed class PleasanterSsoVerification(
     PleasanterSsoAdminSettings settings,
     PleasanterSsoClient? client,
     LoginAccessRules accessRules,
-    ILogger<PleasanterSsoVerification> logger) : IDisposable
+    ILogger<PleasanterSsoVerification> logger,
+    LoginPolicyRules? loginPolicy = null,
+    bool requireTenantManager = false,
+    bool tenantManagerOrLoginPolicy = false,
+    int? privilegedTenantId = null,
+    string[]? privilegedUsers = null) : IDisposable
 {
     /// <summary>SessionLink の問い合わせの接続を閉じる。</summary>
     public void Dispose() => client?.Dispose();
@@ -82,6 +87,34 @@ public sealed class PleasanterSsoVerification(
         if (session.TenantId is not { } tenantId)
         {
             return Logged(PleasanterSsoCheck.Error("verify-no-tenant"));
+        }
+
+        var privileged = privilegedTenantId == tenantId
+            && privilegedUsers?.Contains(session.LoginId, StringComparer.Ordinal) == true;
+        if (!privileged && requireTenantManager && (session.TenantManager != true || tenantManagerOrLoginPolicy))
+        {
+            return Logged(PleasanterSsoCheck.NotAllowed("tenant-manager-required"));
+        }
+
+        if (!privileged && tenantManagerOrLoginPolicy && session.TenantManager != true && loginPolicy is null)
+        {
+            return Logged(PleasanterSsoCheck.NotAllowed("login-policy-denied"));
+        }
+
+        if (!privileged && loginPolicy is not null && !(tenantManagerOrLoginPolicy && session.TenantManager == true))
+        {
+            var outcome = await client.EvaluateLoginPolicyAsync(
+                cookies, tenantId, session, loginPolicy, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!outcome.Allowed)
+            {
+                return outcome.Membership switch
+                {
+                    MembershipCheck.Found => Logged(PleasanterSsoCheck.NotAllowed("login-policy-denied")),
+                    MembershipCheck.NotLoggedIn => PleasanterSsoCheck.Unauthenticated("membership-not-logged-in"),
+                    MembershipCheck.ApiUnavailable => Logged(PleasanterSsoCheck.Error("membership-api-unavailable")),
+                    _ => Logged(PleasanterSsoCheck.Error("membership-failed")),
+                };
+            }
         }
 
         if (accessRules.IsEmpty)

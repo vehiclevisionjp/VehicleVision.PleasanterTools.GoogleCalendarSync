@@ -72,11 +72,19 @@ public static class AdminAuthSettings
         ArgumentNullException.ThrowIfNull(configuration);
         var settings = services.GetRequiredService<PleasanterSsoAdminSettings>();
         var sessionLink = ReadSessionLinkOptions(configuration, settings);
+        var loginPolicy = configuration.GetSection("PleasanterSso:LoginPolicy")
+            .Get<LoginPolicyRules>(o => o.ErrorOnUnknownConfiguration = true);
+        var requireTenantManager = configuration.GetValue<bool>("PleasanterSso:RequireTenantManager");
         return new PleasanterSsoVerification(
             settings,
             sessionLink is null ? null : new PleasanterSsoClient(sessionLink, handler),
             settings.ToLoginAccessRules(),
-            services.GetRequiredService<ILogger<PleasanterSsoVerification>>());
+            services.GetRequiredService<ILogger<PleasanterSsoVerification>>(),
+            loginPolicy,
+            requireTenantManager,
+            configuration.GetValue<bool>("PleasanterSso:TenantManagerOrLoginPolicy"),
+            configuration.GetValue<int?>("PleasanterSso:PrivilegedTenantId"),
+            configuration.GetSection("PleasanterSso:PrivilegedUsers").Get<string[]>());
     }
 
     /// <summary>
