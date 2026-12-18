@@ -269,6 +269,21 @@ public sealed class PleasanterSsoTests : AdminTestBase
     }
 
     [Fact]
+    public async Task 権限ツリーのユーザー指定はテナントの許可を上書きする()
+    {
+        var (http, pleasanter, _) = await StartSsoAsync(SsoArgs(
+            "--PleasanterSso:LoginPolicy:Tenant=Allow",
+            "--PleasanterSso:LoginPolicy:Users:7=Deny"));
+        await SetupAndLoginAsync(http);
+
+        pleasanter.SignIn("admin", userId: 7);
+        Assert.Equal(HttpStatusCode.Forbidden, (await CheckAsync(http)).StatusCode);
+
+        pleasanter.SignIn("admin", userId: 8);
+        Assert.Equal("signedIn", await StatusOf(await CheckAsync(http)));
+    }
+
+    [Fact]
     public async Task グループの許可は本人のCookieで取ったグループで判定する()
     {
         var (http, pleasanter, _) = await StartSsoAsync(SsoArgs("--GOOGLECALENDARSYNC_PLEASANTERSSO_ALLOWEDGROUPIDS=10"));
