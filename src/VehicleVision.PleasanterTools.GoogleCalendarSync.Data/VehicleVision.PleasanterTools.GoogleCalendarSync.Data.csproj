@@ -7,9 +7,9 @@
   <ItemGroup>
     <!-- DB の基盤（接続・暗号化の設定・DbTime・マイグレーションと排他・SqlDialect）。Core のパッケージ。
          Core が持つ依存（Dapper・FluentMigrator・DB ドライバなど）は、ここで宣言し直さない（版のずれの原因になる） -->
-    <PackageReference Include="VehicleVision.PleasanterTools.Core.Data" Version="0.8.0" />
+    <PackageReference Include="VehicleVision.PleasanterTools.Core.Data" Version="0.9.0" />
     <!-- 認証情報の暗号化（AES-256-GCM。文脈に束縛する） -->
-    <PackageReference Include="VehicleVision.PleasanterTools.Core.Security" Version="0.8.0" />
+    <PackageReference Include="VehicleVision.PleasanterTools.Core.Security" Version="0.9.0" />
   </ItemGroup>
 
   <ItemGroup>
