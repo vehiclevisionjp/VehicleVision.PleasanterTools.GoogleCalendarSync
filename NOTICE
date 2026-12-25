@@ -19,7 +19,7 @@ https://github.com/Implem/Implem.Pleasanter
 https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
 
 Pleasanter Web API クライアント（Core が NuGet で参照し、CLI の配布物にも含まれる）:
-VehicleVision.PleasanterTools.DotNetClient 0.7.0 — LGPL-3.0-or-later OR AGPL-3.0-or-later OR 商用（LicenseRef-PMC-Commercial）の 3 層（自社）
+VehicleVision.PleasanterTools.DotNetClient 0.7.1 — LGPL-3.0-or-later OR AGPL-3.0-or-later OR 商用（LicenseRef-PMC-Commercial）の 3 層（自社）
 https://github.com/vehiclevisionjp/VehicleVision.PleasanterTools.DotNetClient
 NuGet では PackageLicenseFile で LICENSING.md を表示する（SPDX の式は持たない）。推移的依存は、次の Core.Contracts だけ（packages.lock.json）。
 本リポジトリ（AGPL ＋ 商用のデュアル）の A（AGPL）では DotNetClient も AGPL で、B（商用）では組み込まれた DotNetClient を商用ライセンスに含める。
