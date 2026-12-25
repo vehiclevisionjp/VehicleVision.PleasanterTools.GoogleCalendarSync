@@ -441,7 +441,7 @@
         "dependencies": {
           "VehicleVision.PleasanterTools.Core.Data": "[0.8.0, )",
           "VehicleVision.PleasanterTools.Core.Security": "[0.8.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.1, )"
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.2, )"
         }
       }
     }

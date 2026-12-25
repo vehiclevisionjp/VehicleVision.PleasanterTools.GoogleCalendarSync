@@ -530,7 +530,7 @@
         "dependencies": {
           "VehicleVision.PleasanterTools.Core.Data": "[0.8.0, )",
           "VehicleVision.PleasanterTools.Core.Security": "[0.8.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.1, )"
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.2, )"
         }
       },
       "vehiclevision.pleasantertools.googlecalendarsync.google": {
@@ -538,8 +538,8 @@
         "dependencies": {
           "Google.Apis.Auth": "[1.79.0, )",
           "Google.Apis.Calendar.v3": "[1.78.0.4320, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.1, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.1, )"
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.2, )",
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.2, )"
         }
       }
     }
