@@ -777,8 +777,8 @@
       },
       "VehicleVision.PleasanterTools.Core.Contracts": {
         "type": "Transitive",
-        "resolved": "0.3.0",
-        "contentHash": "aT4Wcu5MLXPrjABgYxouG554A62lCNAtu90Xq67zXBEZW/fsUMuYY+X26I8LNiz/RGyIlkymp4aKihPLudHaIQ=="
+        "resolved": "0.8.0",
+        "contentHash": "OVTm9oNOfLve48U/oDgXZIUVTUvaVPPZY1MWuawN5H36DO4OYYRthUiyOArV3S/VUOFNSOKxhQI6azXvNODWpw=="
       },
       "VehicleVision.PleasanterTools.Core.Data": {
         "type": "Transitive",
@@ -830,10 +830,10 @@
       },
       "VehicleVision.PleasanterTools.DotNetClient": {
         "type": "Transitive",
-        "resolved": "0.7.0",
-        "contentHash": "9B7c+rIhFI/MlvqBv1C8LwH0t5JwIAI14dG+eQVom6Ha2050hBnLxOwsbr5VwqixHOXDBj5tSIvklUtgmnUZSA==",
+        "resolved": "0.7.1",
+        "contentHash": "rSCPlX9t90perY1F4okwx7eIBai6ZJ/stb5MGwEycOQMNPDVOTV4JXWRX3eUpxWQguEEzfsvu8GQ9q6zoRWtRA==",
         "dependencies": {
-          "VehicleVision.PleasanterTools.Core.Contracts": "0.3.0"
+          "VehicleVision.PleasanterTools.Core.Contracts": "0.8.0"
         }
       },
       "VehicleVision.PleasanterTools.SessionLink": {
@@ -884,7 +884,7 @@
       "vehiclevision.pleasantertools.googlecalendarsync.core": {
         "type": "Project",
         "dependencies": {
-          "VehicleVision.PleasanterTools.DotNetClient": "[0.7.0, )"
+          "VehicleVision.PleasanterTools.DotNetClient": "[0.7.1, )"
         }
       },
       "vehiclevision.pleasantertools.googlecalendarsync.data": {
@@ -892,7 +892,7 @@
         "dependencies": {
           "VehicleVision.PleasanterTools.Core.Data": "[0.8.0, )",
           "VehicleVision.PleasanterTools.Core.Security": "[0.8.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.0, )"
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.2, )"
         }
       },
       "vehiclevision.pleasantertools.googlecalendarsync.google": {
@@ -900,8 +900,8 @@
         "dependencies": {
           "Google.Apis.Auth": "[1.79.0, )",
           "Google.Apis.Calendar.v3": "[1.78.0.4320, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.0, )"
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.2, )",
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.2, )"
         }
       },
       "vehiclevision.pleasantertools.googlecalendarsync.web": {
@@ -911,9 +911,9 @@
           "ITfoxtec.Identity.Saml2.MvcCore": "[4.22.3, )",
           "VehicleVision.PleasanterTools.Core.Mail": "[0.8.0, )",
           "VehicleVision.PleasanterTools.Core.Web": "[0.8.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.0, )",
-          "VehicleVision.PleasanterTools.GoogleCalendarSync.Google": "[0.1.0, )",
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Core": "[0.1.2, )",
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Data": "[0.1.2, )",
+          "VehicleVision.PleasanterTools.GoogleCalendarSync.Google": "[0.1.2, )",
           "VehicleVision.PleasanterTools.SessionLink": "[0.7.0, )"
         }
       }
